@@ -2,11 +2,11 @@
 <!--
   ============================================================================
   THRIVE BUSINESS DEVELOPMENT DASHBOARD
-  CONFIDENTIAL & PROPRIETARY — (c) 2026 Thrive Peer Support. All rights reserved.
+  CONFIDENTIAL & PROPRIETARY — (c) 2026 Thrive Peer Recovery Services. All rights reserved.
   This file and its contents (code, structure, workflows, and data models) are
-  the proprietary property of Thrive Peer Support, intended solely for internal
+  the proprietary property of Thrive Peer Recovery Services, intended solely for internal
   use by authorized Thrive personnel. Do not copy, distribute, or disclose
-  outside Thrive Peer Support without authorization.
+  outside Thrive Peer Recovery Services without authorization.
 
   Built 2026-09-09 at Brandon's request: a county/area-level view of current
   caseload capacity and expansion opportunity, meant to live in its own repo.
@@ -358,6 +358,8 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
 }
 </style>
 <script src="https://thrive-hub.onrender.com/shared/thrive-account-menu.js"></script>
+<script src="https://thrive-hub.onrender.com/shared/thrive-leaders.js"></script>
+<script src="https://thrive-hub.onrender.com/shared/thrive-feedback.js" data-hub="Business Development" defer></script>
 </head>
 <body>
 
@@ -379,7 +381,7 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
 <!-- ============================= APP ============================= -->
 <div id="bdAppRoot" style="display:none">
 <header class="topbar">
-  <div class="brand"><span class="mark">Thrive</span><span class="sub">Business Development</span><a href="index.html" style="font-size:10px;color:#cdd4f0;text-decoration:none;letter-spacing:.04em;margin-left:10px;font-family:'IBM Plex Mono',monospace;" title="Back to Business Development Hub">← Hub Home</a></div>
+  <div class="brand"><span class="mark">Thrive</span><span class="sub">Business Development</span><a href="index.html" style="font-size:10px;color:#cdd4f0;text-decoration:none;letter-spacing:.04em;margin-left:10px;font-family:'IBM Plex Mono',monospace;" title="Back to Business Development Hub">&larr; BD Home</a></div>
   <div class="right">
     <span class="data-badge" id="dataAsOf">Loading…</span>
     <span class="data-badge" id="revenueAsOf">Loading…</span>
@@ -982,8 +984,10 @@ catch(e){ console.warn('Supabase client not initialized:', e); }
 // linkage_notes_raw (every note row with client numbers) and the PRS Worklist caseload.
 const BD_APPDATA_KEYS=['staff','pm_overrides','pd','bd_leads','bd_referrals','bd_goals','bd_boards','bd_klip_insights'];
 async function bdHeaders(extra){
-  let token=SB_KEY;
-  try{ const { data } = await sbClient.auth.getSession(); if(data && data.session) token=data.session.access_token; }catch(e){}
+  // 12/8/26: no public-key fallback. Without a sign-in token the read stops.
+  const { data } = await sbClient.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  if(!token) throw new Error('Not signed in. Reload the page and sign in again.');
   return Object.assign({ apikey:SB_KEY, Authorization:'Bearer '+token }, extra||{});
 }
 async function sbGetAppdata(){
@@ -1074,17 +1078,7 @@ let KLIP_INSIGHTS=[];
 // MGR — merged from Data & Staff Hub (dir/prog fields, incl. David/Crisis
 // Center) so this can group by division as well as by manager.
 // ══════════════════════════════════════════════════════════════════
-const MGR={
-  Brian:{full:'Brian Smith',dir:'Sarah',prog:'Community',c:'#0891B2'},
-  Cara:{full:'Cara Steidley',dir:'Sarah',prog:'Community',c:'#7C3AED'},
-  John:{full:'John Mohr',dir:'Sarah',prog:'Community',c:'#2563EB'},
-  Luke:{full:'Luke Lenz',dir:'Sarah',prog:'Community',c:'#3c50a0'},
-  Rachel:{full:'Rachel Fox',dir:'Avril',prog:'Courts/Jail/ADC',c:'#DC2626'},
-  Jessica:{full:'Jessica Cueva',dir:'Avril',prog:'CTP / ALS',c:'#D97706'},
-  Angelica:{full:'Angelica Sharrah',dir:'Avril',prog:'Hospital',c:'#059669'},
-  Debra:{full:'Debra West',dir:'Debra',prog:'BH Linkage',c:'#7C2D92'},
-  David:{full:'David Begly',dir:'Brandon',prog:'Crisis Center',c:'#DB2777'},
-};
+const MGR={}; // filled after sign-in from the shared program_leaders list (shared/thrive-leaders.js, 12/7/26)
 const DTGT={caseloadFT:18,caseloadPT:10};
 // Biweekly billing goal per FT/PT, same figures Data & Staff Hub's "Progress to
 // Goal" column is built from (26/13 hrs per wk x $69.96/hr x 2 weeks). Kept as a
@@ -3848,6 +3842,13 @@ async function bdHandleSignOut(){
   location.reload(); // 11/13/26: clears everything that was on screen (leads, contacts, staff)
 }
 let bdRefreshTimer=null;
+// 12/8/26: manager names, programs and colors come from the shared program_leaders list.
+async function bdLoadLeaders(){
+  const { data } = await sbClient.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  if(!token) throw new Error('Not signed in. Reload the page and sign in again.');
+  await ThriveLeaders.fill(MGR, null, token);
+}
 function bdBootApp(){
   document.getElementById('bdLoginScreen').style.display='none';
   document.getElementById('bdAppRoot').style.display='';
@@ -3859,7 +3860,10 @@ function bdBootApp(){
     document.getElementById('bdAcctChip').innerHTML = '<button class="btn-g" style="padding:5px 12px" onclick="bdHandleSignOut()">Sign Out</button>';
   }
   if(!map) initMap(); // sign out + back in on the same page shouldn't re-create the map
-  bdLoadData().catch(e=>console.error('Business Development Dashboard failed to fully initialize:', e));
+  bdLoadLeaders().then(()=>bdLoadData()).catch(e=>{
+    console.error('Business Development Dashboard failed to fully initialize:', e);
+    const m=document.querySelector('main'); if(m) m.insertAdjacentHTML('afterbegin','<div style="background:#fdecea;border:1px solid #f5c2c0;color:#8a1c1c;padding:12px 16px;border-radius:6px;margin:12px 0">Couldn’t load the page: '+String(e.message||e).replace(/[<>&]/g,'')+'</div>');
+  });
   if(bdRefreshTimer) clearInterval(bdRefreshTimer);
   bdRefreshTimer=setInterval(bdLoadData, 60000);
 }
