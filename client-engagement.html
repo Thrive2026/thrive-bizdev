@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================
+  THRIVE CLIENT ENGAGEMENT
+  CONFIDENTIAL & PROPRIETARY — (c) 2026 Thrive Peer Recovery Services. All rights reserved.
+  Internal use only by authorized Thrive personnel.
+
+  Built 12/14/26. The working page for the Director of Client Engagement (role
+  starts 1/1/2027). Replaces the draft "Client Engagement Organizer" that lived
+  outside the ecosystem: same tabs, but the data now lives in the shared
+  Supabase project, so BD and Client Engagement work from the same numbers.
+
+  WHAT THIS READS / WRITES (appdata):
+    - 'goals_2027'            shared 2027 goals scorecard (also edited in the BD hub)
+    - 'partner_reviews'       shared partner problem-solving list (also edited in the BD hub)
+    - 'engagement_organizer'  this page's own working state: daily checklist and
+                              counts, department check-ins, escalations, plan,
+                              rhythm, standards, pre-intake checklist
+    - 'bd_klip_insights'      read only: referral-source numbers for partner rows
+    - 'bd_leads'              read only: lead status/owner shown on partner rows,
+                              and the "new active partners" 2027 measure
+  Shared logic lives in goals-2027.js (same folder) so both pages agree.
+
+  NO CLIENT-LEVEL DATA. Counts and aggregate partner numbers only. The client
+  work list (names, phone numbers) belongs in locked-down tables with RLS, not
+  appdata -- that's the Engagement Hub build, still to come.
+
+  LOGIN: Supabase Auth + reviewers.role = 'org_wide', same gate as the BD hub.
+  ============================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thrive Client Engagement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="goals-2027.js"></script>
+<style>
+:root{
+  --thrive-blue:#3c50a0; --thrive-blue-deep:#283c8c; --thrive-blue-dark:#1a2861;
+  --thrive-yellow:#f0c814; --bg:#f7f3ec; --paper:#ffffff; --ink:#1a2861; --ink-soft:#3e4a78;
+  --muted:#8089a8; --rule:#e6dfd2; --rule-strong:#cdc4b2;
+  --good:#2d8c30; --good-bg:#dcf0dc; --warn:#a07e0a; --warn-bg:#fbf0c4; --bad:#a52d6d; --bad-bg:#f4dae8;
+  --shadow:0 1px 0 rgba(40,60,140,.04), 0 8px 28px -12px rgba(40,60,140,.22);
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{background:var(--bg);color:var(--ink);font:14px/1.5 'IBM Plex Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+h1,h2,h3{font-family:'Fraunces',Georgia,serif;font-weight:500;letter-spacing:-.01em;color:var(--ink)}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--thrive-yellow);outline-offset:2px}
+
+.ag-wrap{position:fixed;inset:0;z-index:99999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.ag-card{background:var(--paper);border:1px solid var(--rule);border-radius:8px;box-shadow:var(--shadow);padding:34px 30px;max-width:360px;width:100%}
+.ag-mark{font-family:'Fraunces',Georgia,serif;font-style:italic;font-size:26px}
+.ag-sub{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--thrive-blue);font-weight:600;margin:4px 0 22px}
+.ag-card label{display:block;font-size:11px;font-weight:600;color:var(--ink-soft);margin-bottom:5px}
+.ag-card input{width:100%;padding:9px 11px;border:1px solid var(--rule);border-radius:5px;margin-bottom:14px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink)}
+.ag-card button{width:100%;padding:10px;background:var(--thrive-blue);color:#fff;border:none;border-radius:5px;font-weight:600;font-size:13.5px;cursor:pointer}
+.ag-card button:disabled{opacity:.6}
+.ag-err{display:none;color:var(--bad);font-size:12px;margin:-6px 0 14px}
+.ag-hint{font-size:11px;color:var(--muted);margin-top:14px;text-align:center}
+
+header.topbar{background:linear-gradient(95deg,var(--thrive-blue-deep) 0%,var(--thrive-blue) 100%);color:#f5f1e8;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px solid var(--thrive-yellow);flex-wrap:wrap}
+header.topbar .brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+header.topbar .mark{font-family:'Fraunces',serif;font-style:italic;font-size:19px;color:#fff}
+header.topbar .sub{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#cdd4f0;font-weight:500}
+header.topbar a.nav{font:10.5px 'IBM Plex Mono',monospace;color:#cdd4f0;text-decoration:none;letter-spacing:.04em;margin-left:8px}
+header.topbar a.nav:hover{color:#fff}
+header.topbar .right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.data-badge{font:11px 'IBM Plex Mono',monospace;color:#cdd4f0;padding:4px 10px;border:1px solid rgba(255,255,255,.18);border-radius:2px;background:rgba(255,255,255,.04)}
+.data-badge.err{color:#fff;background:rgba(165,45,109,.55);border-color:rgba(255,255,255,.4);cursor:pointer}
+
+main{max-width:1440px;margin:0 auto;padding:22px 28px 60px}
+.eyebrow{font:600 10.5px 'IBM Plex Mono',monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--thrive-blue);margin-bottom:6px}
+.page-hd{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px;border-bottom:1px solid var(--rule);padding-bottom:16px}
+.page-hd h1{font-size:28px}
+.page-hd .lede{color:var(--ink-soft);font-size:13.5px;margin-top:6px;max-width:760px}
+.year{min-width:320px;flex:0 1 460px}
+.year-top{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink-soft);margin-bottom:6px;flex-wrap:wrap}
+.year-top b{color:var(--ink)}
+.track{height:10px;background:#e9e3d4;border-radius:6px;position:relative;overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;background:var(--thrive-blue);border-radius:6px}
+.track .q{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+.track .f90{position:absolute;inset:0 auto 0 0;background:var(--thrive-yellow);opacity:.55}
+.year-legend{display:flex;justify-content:space-between;font:10px 'IBM Plex Mono',monospace;color:var(--muted);margin-top:4px}
+.year input{font:12px 'IBM Plex Sans',sans-serif;border:1px solid var(--rule-strong);border-radius:4px;padding:2px 5px;background:#fdfbf6;color:var(--ink)}
+
+.tab-bar{display:flex;gap:0;margin-bottom:18px;border-bottom:1px solid var(--rule);overflow-x:auto}
+.tab-bar a{flex:none;padding:10px 4px;margin-right:24px;font-size:13px;font-weight:600;color:var(--ink-soft);text-decoration:none;border-bottom:3px solid transparent}
+.tab-bar a.on{color:var(--thrive-blue);border-bottom-color:var(--thrive-yellow)}
+.badge{display:inline-block;margin-left:6px;background:var(--thrive-yellow);color:var(--ink);font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px;vertical-align:1px}
+
+.sec-hd{display:flex;align-items:baseline;gap:12px;margin:24px 0 12px;flex-wrap:wrap}
+.sec-hd:first-child{margin-top:4px}
+.sec-hd h3{font-size:17px}
+.sec-hd .rule{flex:1;height:1px;background:var(--rule);min-width:30px}
+.hint{font:10.5px 'IBM Plex Mono',monospace;color:var(--muted)}
+.lead{color:var(--ink-soft);font-size:13px;margin:-4px 0 14px;max-width:80ch}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:8px;box-shadow:var(--shadow)}
+.pad{padding:16px 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.card h4{font-family:'Fraunces',serif;font-weight:500;font-size:16px;margin-bottom:8px}
+
+.check{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:13.5px;cursor:pointer}
+.check input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--thrive-blue)}
+.check.done span{color:var(--muted);text-decoration:line-through}
+.num{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:10px;align-items:center;padding:5px 0;font-size:13px}
+input,select,textarea{font:13px 'IBM Plex Sans',sans-serif;color:var(--ink);background:#fdfbf6;border:1px solid var(--rule-strong);border-radius:5px;padding:6px 8px;width:100%}
+textarea{min-height:56px;resize:vertical}
+.list li{list-style:none;padding:5px 0;border-bottom:1px solid var(--rule);font-size:13px;display:flex;gap:8px;justify-content:space-between;align-items:baseline}
+.list li:last-child{border-bottom:0}
+.muted{color:var(--muted)}
+.pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap}
+.pill.due{background:var(--warn-bg);color:var(--warn)} .pill.late{background:var(--bad-bg);color:var(--bad)} .pill.ok{background:var(--good-bg);color:var(--good)}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+@media (max-width:900px){.kpi-row{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--paper);border:1px solid var(--rule);border-radius:8px;border-left:4px solid var(--thrive-blue);padding:12px 15px;box-shadow:var(--shadow)}
+.kpi.good{border-left-color:var(--good)} .kpi.warn{border-left-color:var(--warn)} .kpi.bad{border-left-color:var(--bad)}
+.kpi .lbl{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;margin-bottom:5px}
+.kpi .val{font-family:'Fraunces',serif;font-size:24px;line-height:1.1}
+.kpi .sub{font:10px 'IBM Plex Mono',monospace;color:var(--muted);margin-top:4px}
+
+.tbl-wrap{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:13px}
+table.tbl th{text-align:left;font-weight:600;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);border-bottom:1px solid var(--rule-strong);padding:9px 8px;background:#faf6ee;white-space:nowrap}
+table.tbl td{padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+.btn,.btn-primary{border:1px solid var(--rule-strong);background:transparent;color:var(--ink-soft);border-radius:5px;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;min-height:34px}
+.btn:hover{background:#f1ead9;color:var(--ink)}
+.btn-primary{background:var(--thrive-blue);border-color:var(--thrive-blue);color:#fff}
+.btn-x{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:4px 8px;font-size:13px}
+.btn-x:hover{color:var(--bad)}
+.row-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.phase.now{border:2px solid var(--thrive-blue)}
+ol.std{padding-left:20px} ol.std li{padding:4px 0;font-size:13.5px}
+.note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+.footer-note{text-align:center;font:10.5px 'IBM Plex Mono',monospace;color:var(--muted);margin-top:34px;line-height:1.8}
+.modal{position:fixed;inset:0;background:rgba(26,40,97,.45);display:none;align-items:center;justify-content:center;z-index:1000;padding:20px}
+.modal .card{max-width:640px;width:100%}
+@media (max-width:720px){
+  header.topbar{padding:12px 16px} main{padding:18px 16px 48px}
+  .stack thead{display:none} .stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .stack td{display:block;border:0;padding:3px 0} .stack td[data-l]::before{content:attr(data-l);display:block;font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+}
+</style>
+<script src="https://thrive-hub.onrender.com/shared/thrive-account-menu.js"></script>
+<script src="https://thrive-hub.onrender.com/shared/thrive-feedback.js" data-hub="Client Engagement" defer></script>
+</head>
+<body>
+
+<div class="ag-wrap" id="ceLoginScreen" style="display:none">
+  <div class="ag-card">
+    <div class="ag-mark">Thrive</div>
+    <div class="ag-sub">Client Engagement</div>
+    <label for="ceLoginEmail">Email</label>
+    <input type="email" id="ceLoginEmail" autocomplete="username" placeholder="you@thrivepeersupport.com">
+    <label for="ceLoginPassword">Password</label>
+    <input type="password" id="ceLoginPassword" autocomplete="current-password">
+    <div class="ag-err" id="ceLoginError"></div>
+    <button id="ceLoginBtn">Sign In</button>
+    <div class="ag-hint">Forgot your password or need access? Contact Brandon.</div>
+  </div>
+</div>
+
+<div id="ceAppRoot" style="display:none">
+<header class="topbar">
+  <div class="brand"><span class="mark">Thrive</span><span class="sub">Client Engagement</span>
+    <a class="nav" href="index.html">&larr; BD &amp; Engagement Home</a>
+    <a class="nav" href="business-development.html#partners">BD Dashboard &rarr;</a></div>
+  <div class="right">
+    <span class="data-badge" id="saveBadge" title="Changes save automatically">Loading…</span>
+    <span id="ceAcctChip"></span>
+  </div>
+</header>
+
+<main>
+  <div class="page-hd">
+    <div>
+      <div class="eyebrow">Referral to first visit &middot; 2027</div>
+      <h1>Client Engagement</h1>
+      <p class="lede">Every referral followed up, every department doing its part, the numbers visible. Owner of Strategy 1 in the CEO’s 2027 growth plan. The growth plan and partner reviews here are the same rows BD sees in its dashboard.</p>
+    </div>
+    <div class="year">
+      <div class="year-top"><span id="yearText"></span><span><label for="startDate">Role start</label> <input type="date" id="startDate"></span></div>
+      <div class="track" aria-hidden="true"><span class="f90" id="f90"></span><i id="yearFill"></i><span class="q" style="left:24.7%"></span><span class="q" style="left:49.6%"></span><span class="q" style="left:74.8%"></span></div>
+      <div class="year-legend"><span>Q1</span><span>Q2 · Jun 30 checkpoint</span><span>Q3</span><span>Q4</span></div>
+    </div>
+  </div>
+
+  <nav class="tab-bar" id="tabs" aria-label="Sections"></nav>
+  <div id="view"></div>
+
+  <div class="footer-note">Internal use only &middot; No client names or identifiers on this page &middot; Data: shared Supabase <code>appdata</code> (<code>goals_2027</code>, <code>partner_reviews</code>, <code>engagement_organizer</code>; reads <code>bd_klip_insights</code>, <code>bd_leads</code>)</div>
+</main>
+</div>
+
+<div class="modal" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+  <div class="card pad">
+    <h4 id="importTitle">Bring in the draft organizer</h4>
+    <p class="lead" style="margin:0 0 10px">In the old Client Engagement Organizer, click <b>Copy backup</b>, then paste it here. Department check-ins, escalations, partner rows, daily counts and finished plan items carry over. Pilot measures are left behind.</p>
+    <textarea id="importText" style="min-height:160px" placeholder="Paste the backup here"></textarea>
+    <div class="row-actions"><button class="btn-primary" id="importGo">Import</button><button class="btn" id="importCancel">Cancel</button></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// CONFIG — same shared Supabase project every hub uses.
+// ══════════════════════════════════════════════════════════════════
+const SB_URL='https://fussjixekyhwuromauff.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c3NqaXhla3lod3Vyb21hdWZmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MjMzNzYsImV4cCI6MjA5ODI5OTM3Nn0.3yfRu5LMDlIasvc0cu_GOcXAquji6ZYUkp3dgxk1j2M';
+let sbClient=null;
+try{ sbClient=window.supabase.createClient(SB_URL, SB_KEY); }catch(e){ console.warn('Supabase client not initialized:', e); }
+async function ceHeaders(extra){
+  const { data } = await sbClient.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  if(!token) throw new Error('Not signed in. Reload the page and sign in again.');
+  return Object.assign({ apikey:SB_KEY, Authorization:'Bearer '+token }, extra||{});
+}
+const G = window.ThriveGoals;
+G.init({ url:SB_URL, apikey:SB_KEY, headers:ceHeaders });
+const esc = G.esc, todayIso = G.todayIso, fmtDate = G.fmtDate;
+const CE_KEYS=['goals_2027','partner_reviews','engagement_organizer','bd_klip_insights','bd_leads'];
+
+// ══════════════════════════════════════════════════════════════════
+// DEFAULT WORKING STATE (appdata 'engagement_organizer'). The role is
+// staffed from 1/1/2027 -- a standing role measured on the 2027 goals,
+// with a first-90-days plan and quarterly checkpoints.
+// ══════════════════════════════════════════════════════════════════
+const DEFAULT_ORG = {
+  startDate:'2027-01-01',
+  dailyItems:[
+    'Daily huddle with the Intake Team lead on the not-yet-reached list',
+    'Every referral over 48 hours has an owner and an attempt today',
+    'Callbacks returned the same day',
+    'Anything stalled: I made the calls myself',
+    'Handoffs checked: Linkage transfers, ThriveED discharges, jail and court releases',
+    'Misses raised with the right manager'
+  ],
+  daily:{},
+  departments:[
+    {id:'d_intake', name:'Intake Team (Operations)', calls:'First calls on new Community referrals, agencies and self-referrals', standard:'First attempt within 48 hours; 3 attempts in 7 days; callbacks same day; warm transfer or book intake on the first call', contact:'', status:'Not started', last:'', next:'', note:''},
+    {id:'d_ed', name:'Hospital / ThriveED', calls:'Follow-up call to every patient after discharge, by the PRS who met them', standard:'Every discharge called; pre-screen and hand a ready client to a clinician; outcome recorded', contact:'', status:'Not started', last:'', next:'', note:''},
+    {id:'d_link', name:'BH Linkage', calls:'Transfers from Linkage into Community', standard:'Named peer before transfer; first visit booked before Linkage closes', contact:'', status:'Not started', last:'', next:'', note:''},
+    {id:'d_comm', name:'Community Services managers', calls:'Intake to first peer visit', standard:'First peer visit within 7 days of intake, with a named peer; new clients go first to peers under their 65% target', contact:'', status:'Not started', last:'', next:'', note:''},
+    {id:'d_cj', name:'Courts & Jail', calls:'Clients released from jail or court programs', standard:'First community visit booked at release', contact:'', status:'Not started', last:'', next:'', note:''},
+    {id:'d_clin', name:'Clinical', calls:'Intake assessments', standard:'On-call intake clinician during calling hours; same- or next-day slots', contact:'', status:'Not started', last:'', next:'', note:''}
+  ],
+  escalations:[],
+  plan:[
+    {id:'p0', phase:1, text:'Set Strategy 1 monthly targets for all 12 months (non-engaged referrals contacted and re-engaged), as the growth plan asks before January', done:false},
+    {id:'p1', phase:1, text:'Set baselines for the Strategy 1 leading measures from Pimsy, Klipfolio and the outreach log', done:false},
+    {id:'p2', phase:1, text:'Agree on one attempt standard with every department that makes follow-up calls', done:false},
+    {id:'p3', phase:1, text:'Agree with the Director of Operations: same definitions in the weekly intake report and the engagement funnel; weekly sync on the calendar', done:false},
+    {id:'p4', phase:1, text:'Start the daily not-yet-reached list and huddle; clear everything older than 48 hours', done:false},
+    {id:'p5', phase:1, text:'Agree with the Clinical Director on on-call intake coverage during calling hours', done:false},
+    {id:'p6', phase:1, text:'Agree on the pre-intake checklist with Clinical, so calls you make cut clinician time', done:false},
+    {id:'p7', phase:2, text:'Linkage to Community: named peer before transfer, first visit booked before Linkage closes', done:false},
+    {id:'p8', phase:2, text:'ThriveED to Community: hospital PRS follow-up call and pre-screen', done:false},
+    {id:'p9', phase:2, text:'First monthly re-engagement sweep, worked yourself', done:false},
+    {id:'p10', phase:2, text:'First joint partner review with BD (Strategy 3), from the shared Partner reviews list', done:false},
+    {id:'p11', phase:3, text:'Engagement Hub work list and funnel live in the ecosystem (client-level data in locked-down tables)', done:false},
+    {id:'p12', phase:3, text:'Weekly funnel numbers to SLG on a fixed day', done:false},
+    {id:'p13', phase:3, text:'First quarterly report to SLG on 90-day conversion (end of Q1)', done:false},
+    {id:'p13b', phase:4, text:'Every month: log Strategy 1 measures, mark it On track, At risk or Behind, and bring a corrective plan to the next leadership review if it isn’t on track', done:false},
+    {id:'p14', phase:4, text:'June 30 checkpoint: 90-day conversion against the 44% target, with the leading measures behind it', done:false},
+    {id:'p15', phase:4, text:'Monthly partner reports for every Develop partner, built with BD', done:false},
+    {id:'p16', phase:4, text:'Q3 report to SLG', done:false},
+    {id:'p17', phase:4, text:'Year-end review against every 2027 measure; propose 2028 targets', done:false}
+  ],
+  rhythm:[
+    ['Daily, 15 min','Huddle on the not-yet-reached list and today’s intake slots','Intake Team lead'],
+    ['Daily','Work the stalled list yourself: never reached after 3 attempts, orphaned callbacks','You'],
+    ['Weekly, 15 min each','Check-in on each team’s numbers and one fix for the week','Department managers'],
+    ['Weekly, 30 min','BD and engagement sync: partner reviews and the shared 2027 measures','BD'],
+    ['Weekly, 30 min','Intake sync: same attempt standard, same definitions','Director of Operations'],
+    ['Weekly','Funnel numbers by source, team and county to SLG','VP and SLG'],
+    ['Monthly','Department trend, repeat misses, what they need','Department directors'],
+    ['Monthly','Re-engagement sweep: contacted but not converted, past clients 60 to 90 days out','You'],
+    ['Monthly','Partner problem-solving meetings and partner reports','BD and partners'],
+    ['Monthly','Growth plan: log Strategy 1 measures and status; corrective plan if At risk or Behind','Leadership review'],
+    ['Quarterly','Report to SLG on 90-day conversion against the 44% target (June 30 checkpoint)','SLG']
+  ],
+  standards:[
+    'First attempt within 24 hours, never more than 48; callbacks returned the same day.',
+    'Text first from one Thrive number, naming the referrer, with a call-me link (once approved by the Privacy Officer).',
+    'At least 3 attempts in 7 days by phone and text; then a second contact or field visit, not closed.',
+    'When someone answers: gather intake information and warm-transfer to an on-call clinician, or book a same- or next-day slot.',
+    'Reminders the day before and an hour before; a rescue call within 15 minutes of a missed intake.',
+    'First peer visit booked within a week of intake, with a named peer.',
+    'If a department isn’t getting it done, step in and make the calls yourself, then work with its director and leadership to close the gap.'
+  ],
+  preintake:[
+    'Confirm they want services and what they hope to get from them.',
+    'Safety first: any mention of risk to self or others goes to a clinician right away, by warm transfer, under Thrive’s crisis procedure.',
+    'Best phone number, best times, permission to text, and a second contact who can help reach them.',
+    'Address and county, so the right peer team and county are set.',
+    'Insurance plan and member ID (Medicaid plan), for verification before the intake.',
+    'Consent to talk with the referrer, using Thrive’s 42 CFR Part 2 consent form.',
+    'Demographics and intake forms that non-clinical staff may complete.',
+    'Preferred intake time and video or phone; phone and internet access (Lifeline if needed).',
+    'Then: warm-transfer now, or book a same- or next-day intake slot and confirm the reminder.'
+  ]
+};
+const PHASES=[[1,'Days 1–30: make it visible'],[2,'Days 31–60: fix the handoffs'],[3,'Days 61–90: make it routine'],[4,'Rest of 2027: hit the targets']];
+const DEPT_STATUSES=['Not started','On track','Behind','Escalated'];
+const ESC_STATUSES=['Open','Fix agreed','Resolved'];
+
+const goals = G.store('goals_2027', G.DEFAULT_GOALS);
+const partners = G.store('partner_reviews', G.DEFAULT_PARTNERS);
+const org = G.store('engagement_organizer', DEFAULT_ORG);
+let KLIP=[], KLIP_DATE='', LEADS=[];
+
+// ══════════════════════════════════════════════════════════════════
+// SAVE STATUS — one badge for all three stores
+// ══════════════════════════════════════════════════════════════════
+const STORES=[goals, partners, org];
+function saveBadge(){
+  const b=document.getElementById('saveBadge');
+  const err=STORES.find(s=>s.lastError && s.queue.length);
+  b.classList.toggle('err', !!err);
+  if(err){ b.textContent='Couldn’t save · click to retry'; b.title=err.lastError; return; }
+  b.title='Changes save automatically';
+  b.textContent = STORES.some(s=>s.saving) ? 'Saving…' : STORES.some(s=>s.queue.length) ? 'Unsaved changes' : 'All changes saved';
+}
+STORES.forEach(s=>s.onStatus(saveBadge));
+document.getElementById('saveBadge').addEventListener('click', ()=>STORES.forEach(s=>s.flush()));
+window.addEventListener('beforeunload', e=>{ if(STORES.some(s=>s.pending())){ STORES.forEach(s=>s.flush()); e.preventDefault(); e.returnValue=''; } });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') STORES.forEach(s=>s.flush()); });
+
+// ══════════════════════════════════════════════════════════════════
+// YEAR RAIL
+// ══════════════════════════════════════════════════════════════════
+const parseD = s => { if(!s) return null; const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const daysBetween = (a,b) => Math.round((parseD(b)-parseD(a))/864e5);
+function roleDay(){ const s=(org.data&&org.data.startDate)||'2027-01-01'; return daysBetween(s, todayIso())+1; }
+function phaseNow(){ const d=roleDay(); return d<=30?1:d<=60?2:d<=90?3:4; }
+function renderYear(){
+  const s=(org.data&&org.data.startDate)||'2027-01-01';
+  document.getElementById('startDate').value=s;
+  const d=roleDay();
+  const yearStart=s.slice(0,4)+'-01-01';
+  const yd=Math.max(0, Math.min(365, daysBetween(yearStart, todayIso())+1));
+  document.getElementById('yearFill').style.width = (d<1?0:yd/365*100)+'%';
+  const f90start=Math.max(0, daysBetween(yearStart, s));
+  const f=document.getElementById('f90'); f.style.left=(f90start/365*100)+'%'; f.style.width=(90/365*100)+'%';
+  const q=Math.min(4, Math.floor((parseD(todayIso()).getMonth())/3)+1);
+  document.getElementById('yearText').innerHTML = d<1
+    ? `Role starts <b>${fmtDate(s)}</b> · ${-d+1} day${-d+1===1?'':'s'} to go`
+    : d<=90 ? `<b>First 90 days</b>: day ${d} · ${PHASES[phaseNow()-1][1]}`
+    : `<b>Q${q} ${s.slice(0,4)}</b> · day ${d} in the role`;
+}
+document.getElementById('startDate').addEventListener('change', e=>{ const v=e.target.value; if(!v) return; org.commit(o=>{ o.startDate=v; }); renderYear(); render(); });
+
+// ══════════════════════════════════════════════════════════════════
+// VIEWS
+// ══════════════════════════════════════════════════════════════════
+const TABS=[['goals','2027 Growth Plan'],['today','Today'],['departments','Departments'],['partners','Partner reviews'],['escalations','Escalations'],['plan','Plan'],['rhythm','Rhythm and standards']];
+function cur(){ const h=location.hash.slice(1); return TABS.some(t=>t[0]===h)?h:'today'; }
+const V={};
+
+V.goals = () => `<div class="sec-hd"><h3>2027 Referral Growth Plan</h3><span class="hint">the CEO’s plan · same rows in the BD Dashboard</span><div class="rule"></div></div>
+  <p class="lead">Community referrals 529 → 969 a month and revenue $404,250 → $691,405 a month by December. Client Engagement owns Strategy 1 (follow up with non-engaged referrals) and joins BD on Strategy 3 (meet with all current and past providers). Each month: log the strategy measures, mark the strategy On track, At risk or Behind, and write a corrective plan if it isn’t on track. The leading measures under Strategy 1 are what move it.</p>
+  <div class="card" id="growthPlan"></div>`;
+V.goalsAfter = () => G.renderGrowthPlan(document.getElementById('growthPlan'), goals, { mine:['s1','s3'], mineLabel:'Client Engagement', auto:G.autoValues({leads:LEADS}), note:'One 2027 growth plan for the ecosystem: BD and Client Engagement read and edit these same rows.' });
+
+V.today = () => {
+  const t=todayIso(), O=org.data;
+  const D=(O.daily[t]||{c:{}, over48:'', callbacks:'', own:'', note:''});
+  const in7 = d => d && daysBetween(t,d)>=0 && daysBetween(t,d)<=7, late = d => d && daysBetween(t,d)<0;
+  const dueDept=O.departments.filter(x=>in7(x.next)||late(x.next));
+  const up=G.upcoming(partners, 7);
+  const openE=O.escalations.filter(x=>x.status!=='Resolved');
+  const ph=phaseNow(); const openPlan=O.plan.filter(x=>x.phase<=ph && !x.done);
+  const auto=G.autoValues({leads:LEADS});
+  const GD=goals.data, mk=G.currentMonth(), mi=G.MONTHS.indexOf(mk);
+  const ref=(GD.headline||[]).find(x=>x.id==='referrals'); const refAct=ref?G.headlineActual(ref,mk):null;
+  const s1=(GD.strategies||[]).find(x=>x.id==='s1')||{measures:[]}; const s1st=G.strategyStatus(s1,mk);
+  const s1c=s1.measures.find(x=>x.id==='s1_contacted')||{}; const s1t=(s1c.targets||{})[mk], s1a=(s1c.actuals||{})[mk];
+  const pill=(d)=>d?`<span class="pill ${late(d)?'late':'due'}">${late(d)?'overdue · ':''}${fmtDate(d)}</span>`:'';
+  return `<div class="kpi-row">
+      <div class="kpi ${refAct==null?'':refAct>=(ref?ref.goals[mi]:0)?'good':'bad'}"><div class="lbl">Community referrals · ${esc(G.monthLabel(mk))}</div><div class="val">${refAct==null?'—':refAct.toLocaleString('en-US')}</div><div class="sub">goal ${ref?ref.goals[mi].toLocaleString('en-US'):'—'} · CEO growth plan</div></div>
+      <div class="kpi ${s1st==='On track'?'good':s1st==='Behind'?'bad':s1st==='At risk'?'warn':''}"><div class="lbl">Strategy 1 · ${esc(G.monthLabel(mk))}</div><div class="val">${esc(s1st||'Not marked')}</div><div class="sub">follow up with non-engaged referrals</div></div>
+      <div class="kpi ${s1t==null||s1t===''?'warn':''}"><div class="lbl">Non-engaged contacted</div><div class="val">${s1a==null||s1a===''?'—':esc(s1a)}</div><div class="sub">${s1t==null||s1t===''?'monthly target not set yet':'target '+esc(s1t)+' this month'}</div></div>
+      <div class="kpi ${openE.length?'warn':'good'}"><div class="lbl">Open escalations</div><div class="val">${openE.length}</div><div class="sub">manager → director → VP</div></div>
+    </div>
+    <div class="sec-hd"><h3>Today, ${fmtDate(t)}</h3><span class="hint">no client names or identifiers here; the client work list lives in Pimsy</span><div class="rule"></div></div>
+    <div class="grid">
+      <div class="card pad"><h4>Daily checklist</h4>${O.dailyItems.map((x,i)=>`<label class="check${D.c[i]?' done':''}"><input type="checkbox" data-day="${i}"${D.c[i]?' checked':''}><span>${esc(x)}</span></label>`).join('')}</div>
+      <div class="card pad"><h4>Today’s counts</h4>
+        <div class="num"><label for="d-over48">Referrals over 48 hours with no attempt</label><input id="d-over48" type="number" min="0" data-dk="over48" value="${esc(D.over48)}"></div>
+        <div class="num"><label for="d-cb">Open callbacks</label><input id="d-cb" type="number" min="0" data-dk="callbacks" value="${esc(D.callbacks)}"></div>
+        <div class="num"><label for="d-own">My own follow-ups worked</label><input id="d-own" type="number" min="0" data-dk="own" value="${esc(D.own)}"></div>
+        <label for="d-note" class="muted" style="display:block;margin-top:8px;font-size:12px">Note for today</label><textarea id="d-note" data-dk="note">${esc(D.note)}</textarea></div>
+      <div class="card pad"><h4>Next 7 days</h4><ul class="list">
+        ${dueDept.map(x=>`<li><span>Check in: ${esc(x.name)}</span>${pill(x.next)}</li>`).join('')}
+        ${up.map(u=>`<li><span>${u.kind==='meeting'?'Partner meeting':'Partner change due'}: ${esc(u.row.name)}</span>${pill(u.date)}</li>`).join('')}
+        ${!dueDept.length&&!up.length?'<li class="muted">No check-ins or partner dates in the next week.</li>':''}</ul>
+        <h4 style="margin-top:14px">Plan items open now (${openPlan.length})</h4><ul class="list">${openPlan.slice(0,5).map(x=>`<li>${esc(x.text)}</li>`).join('')||'<li class="muted">All caught up.</li>'}</ul></div>
+    </div>`;
+};
+
+function editTable(key, cols, noun){
+  const rows=org.data[key]||[];
+  const head=cols.map(c=>`<th${c.w?` style="width:${c.w}"`:''}>${esc(c.label)}</th>`).join('')+'<th style="width:36px"></th>';
+  const body=rows.map(r=>'<tr>'+cols.map(c=>{
+    const v=r[c.k]??''; let f;
+    if(c.opts) f=`<select data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}">`+c.opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')+'</select>';
+    else if(c.area) f=`<textarea data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}">${esc(v)}</textarea>`;
+    else f=`<input type="${c.type||'text'}" value="${esc(v)}" data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}">`;
+    return `<td data-l="${esc(c.label)}">${f}</td>`;
+  }).join('')+`<td><button class="btn-x" data-del="${key}" data-id="${esc(r.id)}" aria-label="Delete row">✕</button></td></tr>`).join('');
+  return `<div class="card"><div class="tbl-wrap"><table class="tbl stack"><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="muted" style="text-align:center;padding:20px">Nothing here yet.</td></tr>`}</tbody></table></div></div>
+    <div class="row-actions"><button class="btn" data-add="${key}">Add ${esc(noun)}</button></div>`;
+}
+const BLANK={
+  departments:()=>({id:G.newId('d'), name:'', calls:'', standard:'', contact:'', status:'Not started', last:'', next:'', note:''}),
+  escalations:()=>({id:G.newId('e'), date:todayIso(), dept:'', issue:'', to:'', status:'Open', resolved:''})
+};
+V.departments = () => `<div class="sec-hd"><h3>Departments</h3><span class="hint">each department makes its own follow-up calls</span><div class="rule"></div></div>
+  <p class="lead">Weekly check-ins with managers, monthly with directors. Closing a gap is shared work: you bring the data, the department director and leadership decide the fix with you, and the owning department makes the change. Intake requests go through the Director of Operations.</p>` +
+  editTable('departments',[{k:'name',label:'Department',w:'14%'},{k:'calls',label:'Follow-up they own',area:1},{k:'standard',label:'Standard',area:1},{k:'contact',label:'Manager / director',w:'12%'},{k:'status',label:'Status',opts:DEPT_STATUSES,w:'10%'},{k:'last',label:'Last check-in',type:'date',w:'10%'},{k:'next',label:'Next check-in',type:'date',w:'10%'},{k:'note',label:'Notes',area:1}],'department');
+
+V.partners = () => `<div class="sec-hd"><h3>Partner reviews</h3><span class="hint">shared with BD · same list in the BD Dashboard</span><div class="rule"></div></div>
+  <p class="lead">BD sets up the meeting and owns the relationship; you bring the partner’s funnel in aggregate (referred, reached, intake, first visit, active at 30 days) and lead the problem-solving. Leave with one change on each side, an owner and a date. Monthly for the top Develop partners, quarterly for Core partners.</p>
+  <div class="card" id="partnerTable"></div>`;
+V.partnersAfter = () => G.renderPartners(document.getElementById('partnerTable'), partners, { klip:KLIP, klipDate:KLIP_DATE, leads:LEADS, side:'engagement' });
+
+V.escalations = () => `<div class="sec-hd"><h3>Escalations</h3><span class="hint">manager → department director → VP</span><div class="rule"></div></div>
+  <p class="lead">Only misses that repeat after a fix was agreed. Log each one so patterns show up in the monthly director meetings.</p>` +
+  editTable('escalations',[{k:'date',label:'Raised',type:'date',w:'11%'},{k:'dept',label:'Department',w:'14%'},{k:'issue',label:'What keeps missing',area:1},{k:'to',label:'Raised to',w:'14%'},{k:'status',label:'Status',opts:ESC_STATUSES,w:'11%'},{k:'resolved',label:'Resolved',type:'date',w:'11%'}],'escalation');
+
+V.plan = () => { const ph=phaseNow(); const O=org.data; return `<div class="sec-hd"><h3>Plan for 2027</h3><span class="hint">first 90 days, then quarterly checkpoints</span><div class="rule"></div><button class="btn" id="openImport">Bring in the draft organizer</button></div>
+  <p class="lead">${roleDay()<1?'The role starts '+fmtDate(O.startDate)+'.':'You are in: '+esc(PHASES[ph-1][1])+'.'} The role is measured on Strategy 1 of the CEO’s 2027 growth plan and its leading measures; the June 30 checkpoint reviews 90-day conversion against the 44% target.</p>
+  <div class="grid">`+PHASES.map(([p,t])=>`<div class="card pad phase${p===ph&&roleDay()>=1?' now':''}"><h4>${esc(t)}</h4>${O.plan.filter(x=>x.phase===p).map(x=>`<label class="check${x.done?' done':''}"><input type="checkbox" data-plan="${esc(x.id)}"${x.done?' checked':''}><span>${esc(x.text)}</span></label>`).join('')}</div>`).join('')+'</div>'; };
+
+V.rhythm = () => { const O=org.data; return `<div class="sec-hd"><h3>Rhythm</h3><span class="hint">the standing meetings that keep follow-up visible</span><div class="rule"></div></div>
+  <div class="card"><div class="tbl-wrap"><table class="tbl stack"><thead><tr><th style="width:18%">When</th><th>What</th><th style="width:22%">With</th></tr></thead><tbody>`+
+  O.rhythm.map(r=>`<tr><td data-l="When"><b>${esc(r[0])}</b></td><td data-l="What">${esc(r[1])}</td><td data-l="With">${esc(r[2])}</td></tr>`).join('')+`</tbody></table></div></div>
+  <div class="sec-hd"><h3>Standards every referral gets</h3><div class="rule"></div></div><div class="card pad"><ol class="std">${O.standards.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>
+  <div class="sec-hd"><h3>When you reach someone: pre-intake checklist</h3><div class="rule"></div></div>
+  <div class="card pad"><p class="lead" style="margin:0 0 8px">Gather this on the call so the clinician only completes the assessment. Record it in Pimsy, not here. Clinical decides which forms non-clinical staff may complete.</p><ol class="std">${O.preintake.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`; };
+
+function render(){
+  const c=cur();
+  const pend=G.upcoming(partners,7).filter(u=>u.late).length;
+  document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===c?'on':''}"${k===c?' aria-current="page"':''}>${l}${k==='partners'&&pend?`<span class="badge">${pend}</span>`:''}</a>`).join('');
+  document.getElementById('view').innerHTML=V[c]();
+  if(V[c+'After']) V[c+'After']();
+}
+// Re-render unless someone is typing in this view (the 60s refresh calls this).
+function softRender(){
+  const a=document.activeElement;
+  if(a && document.getElementById('view').contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;
+  render();
+}
+
+// ══════════════════════════════════════════════════════════════════
+// EVENTS (organizer state)
+// ══════════════════════════════════════════════════════════════════
+document.addEventListener('input', e=>{
+  const t=e.target;
+  if(t.dataset.t){ const key=t.dataset.t, id=t.dataset.id, k=t.dataset.k, v=t.value; org.commit(o=>{ const r=(o[key]||[]).find(x=>x.id===id); if(r) r[k]=v; }); }
+  else if(t.dataset.dk){ const day=todayIso(), k=t.dataset.dk, v=t.value; org.commit(o=>{ o.daily[day]=o.daily[day]||{c:{}}; o.daily[day][k]=v; }); }
+});
+document.addEventListener('change', e=>{
+  const t=e.target;
+  if(t.dataset.day!==undefined){ const day=todayIso(), i=t.dataset.day, v=t.checked; org.commit(o=>{ o.daily[day]=o.daily[day]||{c:{}}; o.daily[day].c=o.daily[day].c||{}; o.daily[day].c[i]=v; }); render(); }
+  else if(t.dataset.plan!==undefined){ const id=t.dataset.plan, v=t.checked; org.commit(o=>{ const p=o.plan.find(x=>x.id===id); if(p) p.done=v; }); render(); }
+  else if(t.dataset.t && t.tagName==='SELECT'){ org.flush(); }
+});
+document.addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.add && BLANK[b.dataset.add]){ const row=BLANK[b.dataset.add](), key=b.dataset.add; org.commit(o=>{ o[key]=o[key]||[]; o[key].push(JSON.parse(JSON.stringify(row))); }, {now:true}); render(); }
+  else if(b.dataset.del){ const key=b.dataset.del, id=b.dataset.id; if(!confirm('Delete this row?')) return; org.commit(o=>{ o[key]=(o[key]||[]).filter(x=>x.id!==id); }, {now:true}); render(); }
+  else if(b.id==='openImport'){ document.getElementById('importModal').style.display='flex'; document.getElementById('importText').focus(); }
+});
+
+// ══════════════════════════════════════════════════════════════════
+// IMPORT from the draft organizer's "Copy backup"
+// ══════════════════════════════════════════════════════════════════
+document.getElementById('importCancel').onclick=()=>{ document.getElementById('importModal').style.display='none'; };
+document.getElementById('importGo').onclick=()=>{
+  let B; try{ B=JSON.parse(document.getElementById('importText').value); }catch(e){ alert('That doesn’t look like a backup. Copy it again with “Copy backup” in the draft organizer.'); return; }
+  const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  let nDept=0, nEsc=0, nPlan=0, nPart=0, nDays=0;
+  org.commit(o=>{
+    (B.departments||[]).forEach(d=>{ const r=o.departments.find(x=>norm(x.name)===norm(d.name));
+      if(r){ ['contact','status','last','next','note'].forEach(k=>{ if(d[k]) r[k]=d[k]; }); nDept++; }
+      else if(d.name){ o.departments.push({id:G.newId('d'), name:d.name, calls:d.calls||'', standard:d.standard||'', contact:d.contact||'', status:d.status||'Not started', last:d.last||'', next:d.next||'', note:d.note||''}); nDept++; } });
+    (B.escalations||[]).forEach(x=>{ o.escalations.push({id:G.newId('e'), date:x.date||'', dept:x.dept||'', issue:x.issue||'', to:x.to||'', status:x.status||'Open', resolved:x.resolved||''}); nEsc++; });
+    (B.plan||[]).filter(p=>p.done).forEach(p=>{ const r=o.plan.find(x=>norm(x.text).slice(0,40)===norm(p.text).slice(0,40)); if(r && !r.done){ r.done=true; nPlan++; } });
+    Object.entries(B.daily||{}).forEach(([day,v])=>{ if(!o.daily[day]){ const c={}; (v.c||[]).forEach((x,i)=>{ if(x) c[i]=true; }); o.daily[day]={c, over48:v.over48||'', callbacks:v.callbacks||'', own:v.own||'', note:v.note||''}; nDays++; } });
+  }, {now:true});
+  partners.commit(d=>{
+    d.rows=d.rows||[];
+    (B.partners||[]).forEach(p=>{ const r=d.rows.find(x=>norm(x.name)===norm(p.name));
+      const fields=['quadrant','numbers','breaks','ours','theirs','owner','due','next','status'];
+      if(r){ fields.forEach(k=>{ if(p[k]) r[k]=p[k]; }); nPart++; }
+      else if(p.name){ const row={id:G.newId('pr'), name:p.name, match:p.name, bdOwner:'', notes:''}; fields.forEach(k=>row[k]=p[k]||''); d.rows.push(row); nPart++; } });
+  }, {now:true});
+  document.getElementById('importModal').style.display='none';
+  alert(`Brought in ${nDept} department rows, ${nEsc} escalations, ${nPart} partner rows, ${nPlan} finished plan items and ${nDays} days of counts.`);
+  render();
+};
+
+// ══════════════════════════════════════════════════════════════════
+// LOAD
+// ══════════════════════════════════════════════════════════════════
+async function ceLoadData(){
+  const r=await fetch(`${SB_URL}/rest/v1/appdata?key=in.(${CE_KEYS.join(',')})&select=*`, { headers: await ceHeaders() });
+  if(!r.ok) throw new Error('Couldn’t read the shared data: '+(await r.text()));
+  const rows=await r.json(); const byKey={}; rows.forEach(x=>{ byKey[x.key]=x.value; });
+  const parse=k=>{ try{ const v=byKey[k]; return v==null?null:(typeof v==='string'?JSON.parse(v):v); }catch(e){ return null; } };
+  await goals.load(parse('goals_2027'));
+  await partners.load(parse('partner_reviews'));
+  await org.load(parse('engagement_organizer'));
+  const k=parse('bd_klip_insights'); if(k && Array.isArray(k.rows)){ KLIP=k.rows; KLIP_DATE=k.snapshotDate||''; }
+  const l=parse('bd_leads'); if(Array.isArray(l)) LEADS=l;
+  saveBadge();
+  if(goals.missing || partners.missing) console.info('goals_2027 / partner_reviews not in appdata yet: showing defaults. Run "2027 Goals Seed.sql", or the first edit here creates them.');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// AUTH — Supabase Auth + reviewers.role='org_wide' (same as the BD hub)
+// ══════════════════════════════════════════════════════════════════
+let currentName='', currentEmail='', refreshTimer=null;
+function ceShowLoginError(msg){ const el=document.getElementById('ceLoginError'); el.textContent=msg||''; el.style.display=msg?'block':'none'; }
+async function ceHandleLogin(){
+  if(!sbClient){ ceShowLoginError("Supabase isn't configured in this file — contact Brandon."); return; }
+  const email=document.getElementById('ceLoginEmail').value.trim(), password=document.getElementById('ceLoginPassword').value;
+  const btn=document.getElementById('ceLoginBtn'); btn.disabled=true; btn.textContent='Signing in…'; ceShowLoginError('');
+  const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+  if(error){ ceShowLoginError('Sign-in failed: '+error.message); btn.disabled=false; btn.textContent='Sign In'; return; }
+  const rv = await sbClient.from('reviewers').select('name, role, email').eq('id', data.user.id).single();
+  if(rv.error || !rv.data){ ceShowLoginError('Signed in, but no reviewer profile is set up for this account. Contact Brandon.'); await sbClient.auth.signOut(); btn.disabled=false; btn.textContent='Sign In'; return; }
+  if(rv.data.role!=='org_wide'){ ceShowLoginError('Signed in as '+rv.data.name+', but this account doesn’t have Client Engagement access. Contact Brandon.'); await sbClient.auth.signOut(); btn.disabled=false; btn.textContent='Sign In'; return; }
+  currentName=rv.data.name||''; currentEmail=rv.data.email||email; ceBoot();
+}
+async function ceSignOut(){
+  await Promise.all(STORES.map(s=>s.flush()));
+  if(refreshTimer){ clearInterval(refreshTimer); refreshTimer=null; }
+  try{ await sbClient.auth.signOut(); }catch(e){}
+  location.reload();
+}
+function ceBoot(){
+  G.who=currentName;
+  document.getElementById('ceLoginScreen').style.display='none';
+  document.getElementById('ceAppRoot').style.display='';
+  if(window.ThriveAccount){ ThriveAccount.init({ client:sbClient, name:currentName, email:currentEmail, onSignOut:ceSignOut }); document.getElementById('ceAcctChip').innerHTML=ThriveAccount.chip(); }
+  else document.getElementById('ceAcctChip').innerHTML='<button class="btn" style="color:#fff;border-color:rgba(255,255,255,.5);padding:5px 12px;min-height:0" onclick="ceSignOut()">Sign Out</button>';
+  ceLoadData().then(()=>{ renderYear(); render(); }).catch(e=>{
+    console.error(e);
+    document.getElementById('view').innerHTML='<div class="card pad" style="border-color:#f5c2c0;color:#8a1c1c">Couldn’t load the page: '+esc(e.message||e)+'</div>';
+  });
+  window.addEventListener('hashchange', render);
+  if(refreshTimer) clearInterval(refreshTimer);
+  refreshTimer=setInterval(()=>{ ceLoadData().then(()=>{ renderYear(); softRender(); }).catch(e=>console.warn('[refresh]', e)); }, 60000);
+}
+document.getElementById('ceLoginBtn').onclick=ceHandleLogin;
+document.getElementById('ceLoginPassword').addEventListener('keydown', e=>{ if(e.key==='Enter') ceHandleLogin(); });
+(async function gate(){
+  if(!sbClient){ ceShowLoginError("Supabase isn't configured in this file — contact Brandon."); document.getElementById('ceLoginScreen').style.display='flex'; return; }
+  const { data } = await sbClient.auth.getSession();
+  if(data && data.session){
+    const rv = await sbClient.from('reviewers').select('name, role, email').eq('id', data.session.user.id).single();
+    if(!rv.error && rv.data && rv.data.role==='org_wide'){ currentName=rv.data.name||''; currentEmail=rv.data.email||data.session.user.email||''; ceBoot(); return; }
+  }
+  document.getElementById('ceLoginScreen').style.display='flex';
+})();
+</script>
+</body>
+</html>
