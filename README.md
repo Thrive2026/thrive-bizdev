@@ -1,8 +1,8 @@
 # Thrive Business Development
 
-*Updated 11/13/26.*
+*Updated 12/14/26.*
 
-The BD team's hub: Goals & Priorities, county caseload capacity, the leads pipeline, the Shared Leads inbox, County Boards outreach, the newsletter contact list, Klip referral-source trends, and BD deliverables.
+The BD team's hub, and since 12/14/26 the Client Engagement page, both working from the CEO's **2027 Referral Growth Plan**. BD hub: the 2027 plan, Goals & Priorities, county caseload capacity, the leads pipeline, the Shared Leads inbox, County Boards outreach, the newsletter contact list, Klip referral-source trends, and BD deliverables.
 
 **Live URL:** `https://thrive-businessdevelopment.onrender.com` (linked from the Thrive Hub landing page)
 
@@ -10,14 +10,38 @@ The BD team's hub: Goals & Priorities, county caseload capacity, the leads pipel
 
 - `index.html`: landing page (entry point)
 - `business-development.html`: the dashboard
+- `client-engagement.html` (12/14/26): the Director of Client Engagement's working page (role starts 1/1/2027). Replaces the draft organizer that lived outside the ecosystem.
+- `goals-2027.js` (12/14/26): shared by both pages. Holds the 2027 growth plan defaults, the partner reviews, the merge-safe save, and the growth plan and partner table displays. Change goals logic here, not in either page.
+- `2027 Goals Seed.sql` (12/14/26): run once in Supabase. Creates `goals_2027` and `partner_reviews` (on conflict do nothing). **Not committed to this repo**: it holds the CEO's figures and partner numbers, and everything here is publicly served. Kept off-repo, like the Klip data.
 - `connect.html`: the **public** "Connect with Thrive" lead form (the only page here meant for people outside Thrive). Share it as `connect.html?src=<tag>` so each contact shows where it came from. The board overview deck's QR code points to `?src=adamhs-deck`.
 - `bd_contacts.sql`: run once in Supabase before the Contacts tab or the public form will work.
 - `Klip Insights Move.sql`: run once in Supabase (11/13/26). It puts the Klip referral snapshot into appdata `bd_klip_insights`, so the Referral Insights tab has data.
 
+## 2027 growth plan (shared)
+
+Both pages read and write the same two appdata keys:
+
+- `goals_2027`: the CEO's plan. Monthly community referral and revenue goals, with monthly actuals by source. The five strategies each have an owner, a monthly On track / At risk / Behind status with a corrective-plan note, and monthly targets and actuals. "Before January" checklist: owners and targets are checked automatically; intake source capture and the provider list are ticked by hand. Leading measures from the role proposal sit under each strategy (for example 90-day conversion and first attempt within 48 hours under Strategy 1).
+- `partner_reviews`: partner problem-solving rows (BD owns the relationship, Client Engagement brings the numbers). Each row's "match" words pull its numbers from `bd_klip_insights`.
+
+Who owns what: Client Engagement leads Strategy 1 and joins Strategy 3. BD leads Strategies 3 and 4. Strategies 2 and 5 have no owner named yet. Owners are typed on the plan, and the "Suggested" text is only a placeholder.
+
+Counted automatically from `bd_leads` (no typing): provider meetings (activity logged with "Provider meeting" ticked), providers with a confirmed point of contact (the lead's "Point of contact confirmed" box), and new partners (lead status changed to Active Partner that month).
+
+None of the plan's figures are built into the files: they load from Supabase after sign-in.
+
+Saves re-read the key, apply only the change just made, then write, so BD and Client Engagement editing at once don't overwrite each other. Counts only, with no client names or identifiers.
+
+## Client Engagement page
+
+Tabs: 2027 Growth Plan, Today (daily checklist and counts, next 7 days), Departments, Partner reviews, Escalations, Plan (first 90 days from the 1/1/2027 start, then quarterly checkpoints including June 30), Rhythm and standards. Its own working state is in appdata `engagement_organizer`, created on first edit. "Bring in the draft organizer" (Plan tab) imports the old organizer's "Copy backup". Same `org_wide` sign-in as the BD hub.
+
 ## Tabs
 
-- **Overview:** the Goals & Priorities panel (the BD team enters these, key `bd_goals`) above the county caseload/capacity map and table.
-- **Leads:** the pipeline (add, edit, delete; key `bd_leads`) plus the **Shared Leads inbox**. Staff send leads with "Share a Lead" in any hub, and they land in the `bd_lead_submissions` table. For each one, BD can add it to the pipeline, link it to an existing lead, or dismiss it. The submitter sees the outcome in their own hub.
+- **Overview:** 2027 at a Glance (this month's referrals and revenue against goal, Strategy 3 and 4 status, provider meetings, confirmed contacts), then the Goals & Priorities panel (each goal can be tied to the strategy it moves; untied open goals are flagged) (the BD team enters these, key `bd_goals`) above the county caseload/capacity map and table.
+- **2027 Growth Plan** (12/14/26): the shared plan; BD's strategies listed first.
+- **Partner Reviews** (12/14/26): the shared partner list. Referral Insights rows have "Add to partner review".
+- **Leads:** the pipeline (12/14/26: "Point of contact confirmed" box and a "Provider meeting" tick on activity, both counted for Strategy 3) (add, edit, delete; key `bd_leads`) plus the **Shared Leads inbox**. Staff send leads with "Share a Lead" in any hub, and they land in the `bd_lead_submissions` table. For each one, BD can add it to the pipeline, link it to an existing lead, or dismiss it. The submitter sees the outcome in their own hub.
 - **Contacts** (11/9/26): the master contact list for the external newsletter.
   - **Website Inbox:** submissions from `connect.html`. For each: add and link to a matching lead, add and create a lead, add to contacts only, or dismiss (spam/duplicates). An email that's already in the list merges into the existing contact.
   - **Follow-up Queue:** contacts flagged by an engagement import. Route to a BD owner (logs activity on the linked lead and sets a follow-up date), add to the pipeline, or mark done.
@@ -39,8 +63,8 @@ Standard sign-in card, and the shared account menu (`thrive-hub/shared/thrive-ac
 
 The page uses one shared Supabase project (`fussjixekyhwuromauff`):
 
-- **Reads from `appdata`:** only these keys: `staff`, `pm_overrides`, `pd`, `bd_leads`, `bd_referrals`, `bd_goals`, `bd_boards`, `bd_klip_insights`. They refresh every 60 seconds.
-- **Writes to `appdata`:** `bd_leads`, `bd_referrals`, `bd_goals`, `bd_boards`, using the upsert-with-`on_conflict=key` pattern.
+- **Reads from `appdata`:** only these keys: `staff`, `pm_overrides`, `pd`, `bd_leads`, `bd_referrals`, `bd_goals`, `bd_boards`, `bd_klip_insights`, `goals_2027`, `partner_reviews`. They refresh every 60 seconds.
+- **Writes to `appdata`:** `bd_leads`, `bd_referrals`, `bd_goals`, `bd_boards`, `goals_2027`, `partner_reviews`, using the upsert-with-`on_conflict=key` pattern.
 - **Reads and updates `bd_lead_submissions`:** a real table with RLS. Anyone signed in can insert rows and read their own; org_wide can read and update every row.
 - **Reads and updates `bd_contacts`:** a real table with RLS. The public (anon) can only **insert** a pending web-form row and can't read anything; org_wide can read, insert and update. No deletes, so opted-out rows keep those emails off future exports.
 - **No client-level data:** leads and contacts are organizations and business contacts. The public form tells people not to include anyone's name or health details.

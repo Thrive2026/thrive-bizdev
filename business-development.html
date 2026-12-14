@@ -26,6 +26,11 @@
     - County Boards     — (11/3/26) all 49 Ohio ADAMH/MHRS boards (88 counties)
                            with outreach tracking + intro-letter template
                            (appdata 'bd_boards'). Roster in OHIO_BOARDS.
+    - 2027 Growth Plan  — (12/14/26) the CEO's 2027 Referral Growth Plan, shared
+                           with client-engagement.html via goals-2027.js
+                           (appdata 'goals_2027'). BD owns Strategies 3 and 4.
+    - Partner Reviews   — (12/14/26) partner problem-solving list shared with
+                           Client Engagement (appdata 'partner_reviews').
     - Contacts          — (11/9/26) master contact list for the external
                            newsletter: Website Inbox (public connect.html form),
                            Follow-up Queue (newsletter engagement), quarterly
@@ -108,6 +113,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- 12/14/26: shared 2027 growth plan + partner reviews (same file client-engagement.html uses) -->
+<script src="goals-2027.js"></script>
 <style>
 :root{
   --thrive-blue:#3c50a0; --thrive-blue-deep:#283c8c; --thrive-blue-dark:#1a2861;
@@ -381,10 +388,11 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
 <!-- ============================= APP ============================= -->
 <div id="bdAppRoot" style="display:none">
 <header class="topbar">
-  <div class="brand"><span class="mark">Thrive</span><span class="sub">Business Development</span><a href="index.html" style="font-size:10px;color:#cdd4f0;text-decoration:none;letter-spacing:.04em;margin-left:10px;font-family:'IBM Plex Mono',monospace;" title="Back to Business Development Hub">&larr; BD Home</a></div>
+  <div class="brand"><span class="mark">Thrive</span><span class="sub">Business Development</span><a href="index.html" style="font-size:10px;color:#cdd4f0;text-decoration:none;letter-spacing:.04em;margin-left:10px;font-family:'IBM Plex Mono',monospace;" title="Back to Business Development Hub">&larr; BD Home</a><a href="client-engagement.html" style="font-size:10px;color:#cdd4f0;text-decoration:none;letter-spacing:.04em;margin-left:12px;font-family:'IBM Plex Mono',monospace;" title="Client Engagement: same growth plan and partner reviews">Client Engagement &rarr;</a></div>
   <div class="right">
     <span class="data-badge" id="dataAsOf">Loading…</span>
     <span class="data-badge" id="revenueAsOf">Loading…</span>
+    <span class="data-badge" id="planSave" style="display:none;cursor:pointer;background:rgba(165,45,109,.55);color:#fff" title="Click to retry"></span>
     <span id="bdAcctChip"></span>
   </div>
 </header>
@@ -397,7 +405,9 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
 
   <div class="tab-bar">
     <button class="tab-btn active" id="tabBtnOverview" onclick="bdShowTab('overview')">Overview</button>
+    <button class="tab-btn" id="tabBtnPlan" onclick="bdShowTab('plan')">2027 Growth Plan</button>
     <button class="tab-btn" id="tabBtnLeads" onclick="bdShowTab('leads')">Leads<span id="inboxTabBadge" class="inbox-tab-badge" style="display:none"></span></button>
+    <button class="tab-btn" id="tabBtnPartners" onclick="bdShowTab('partners')">Partner Reviews<span id="prTabBadge" class="inbox-tab-badge" style="display:none"></span></button>
     <button class="tab-btn" id="tabBtnContacts" onclick="bdShowTab('contacts')">Contacts<span id="ctTabBadge" class="inbox-tab-badge" style="display:none"></span></button>
     <button class="tab-btn" id="tabBtnBoards" onclick="bdShowTab('boards')">County Boards</button>
     <!-- Referral Volume hidden per Brandon 9/10/26 -- manual entry/CSV import wasn't
@@ -422,6 +432,12 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
          priorities here instead of the dashboard inferring them from caseload /
          lead / Klip signals. Stored in appdata key 'bd_goals'. buildPriorities()
          is left in the script, unrendered, in case the flags are wanted back. -->
+    <!-- 2027 AT A GLANCE (12/14/26): this month against the CEO's growth plan, from the
+         shared appdata 'goals_2027'. Full plan on the 2027 Growth Plan tab. -->
+    <div class="sec-hd" style="margin-top:6px"><h3>2027 at a Glance</h3><span class="hint">CEO's referral growth plan · BD owns Strategies 3 and 4</span><div class="rule"></div>
+      <button class="btn-g" onclick="bdShowTab('plan')">Open the growth plan</button></div>
+    <div class="kpi-row" id="planGlance"></div>
+
     <div class="sec-hd"><h3>Goals &amp; Priorities</h3><span class="hint">set by the BD team — what we're working toward and why</span><div class="rule"></div>
       <button class="btn-g" id="goalDoneBtn" onclick="bdToggleGoalDone()">Show completed</button>
       <button class="btn-primary" id="goalAddBtn" onclick="bdOpenGoalForm()">+ Add goal</button></div>
@@ -434,6 +450,7 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
         <div class="form-field"><label>Target Date</label><input type="date" id="glDue"></div>
         <div class="form-field"><label>Status</label><select id="glStatus"><option>Not Started</option><option>In Progress</option><option>Done</option><option>Paused</option></select></div>
         <div class="form-field"><label>Owner</label><input type="text" id="glOwner" placeholder="e.g. JL"></div>
+        <div class="form-field" style="grid-column:span 4"><label>Moves which 2027 strategy?</label><select id="glSupports"><option value="">Not tied to a strategy</option></select></div>
         <div class="form-field" style="grid-column:span 4"><label>Why it matters / how we'll know it's done</label><textarea id="glNotes" placeholder="optional"></textarea></div>
       </div>
       <div class="form-actions">
@@ -528,6 +545,7 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
         <div class="form-field"><label>Date Initiated</label><input type="date" id="ldDateInitiated"></div>
         <div class="form-field"><label>Last Contact Date</label><input type="date" id="ldLastContactDate"></div>
         <div class="form-field"><label>Next Follow-up</label><input type="date" id="ldNextFollowUp"></div>
+        <div class="form-field" style="justify-content:flex-end"><label style="display:flex;gap:7px;align-items:center;text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:500"><input type="checkbox" id="ldPoc"> Point of contact confirmed</label></div>
         <div class="form-field" style="grid-column:span 4"><label>Goal of Relationship</label><input type="text" id="ldGoal" placeholder="what are we trying to get out of this relationship"></div>
         <div class="form-field" style="grid-column:span 4"><label>Address</label><input type="text" id="ldAddress"></div>
         <div class="form-field" style="grid-column:span 2"><label>Notes</label><textarea id="ldNotes" placeholder="what's the story, what's next"></textarea></div>
@@ -846,6 +864,20 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
     <p class="map-note">Intro email + deck went to 21 boards on 11/4/26 (status Letter Sent, follow-up 11/18). <span class="ob-noemail" style="margin:0">☎ No email on file</span> = no public email found — call and add it in Edit.<br><b style="color:var(--bad)">*</b> = standing relationship — Justin to confirm the contact info (tick "Justin confirmed this contact" in Edit to clear it). Standing relationships are left off "Copy BCC list".<br>49 boards / 88 counties. Names, directors, emails and phones pulled from each board's public website, Nov 3 2026 — boards merge and rename (Huron joined Seneca-Ottawa-Sandusky-Wyandot as the North Central Behavioral Health Board on 7/1/26), so confirm on <a href="https://www.oacbha.org/mappage.php" target="_blank" rel="noopener">OACBHA's county board directory</a> before a mass mailing. "Thrive Staff" counts active providers in that board's counties from the roster.</p>
   </div>
 
+  <!-- ============================= 2027 GROWTH PLAN TAB (12/14/26) ============================= -->
+  <div id="tabPlan" style="display:none">
+    <div class="sec-hd" style="margin-top:6px"><h3>2027 Referral Growth Plan</h3><span class="hint">same rows as the Client Engagement page</span><div class="rule"></div></div>
+    <p class="term-line">The CEO’s monthly referral and revenue goals for 2027, loaded after sign-in. BD owns Strategy 3 (meet with all current and past providers) and Strategy 4 (open new markets). Meetings, confirmed contacts and new partners count automatically from Leads. Each month, mark each strategy you own On track, At risk or Behind, with a corrective plan if it isn’t on track.</p>
+    <div class="card" id="growthPlan"></div>
+  </div>
+
+  <!-- ============================= PARTNER REVIEWS TAB (12/14/26) ============================= -->
+  <div id="tabPartners" style="display:none">
+    <div class="sec-hd" style="margin-top:6px"><h3>Partner Reviews</h3><span class="hint">shared with Client Engagement · Strategy 3</span><div class="rule"></div></div>
+    <p class="term-line">BD sets up the meeting and owns the relationship; the Director of Client Engagement brings the partner’s funnel and leads the problem-solving. Leave each meeting with one change on each side, an owner and a date. Add partners here or from Referral Insights.</p>
+    <div class="card" id="partnerTable"></div>
+  </div>
+
   <!-- ============================= CONTACTS TAB (11/9/26) =============================
        BD master contact list → quarterly marketing export → newsletter engagement back
        into a Follow-up queue. Rows live in the real table public.bd_contacts (see
@@ -960,7 +992,7 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
 
   <div class="footer-note">
     Internal use only · Leadership &amp; Business Development · Leads and referral notes are BD-entered — no client-level data<br>
-    Data source: shared Supabase <code>appdata</code> (<code>staff</code>, <code>pm_overrides</code>, <code>pd</code>, <code>bd_leads</code>, <code>bd_referrals</code>, <code>bd_goals</code>, <code>bd_boards</code>) plus the <code>bd_lead_submissions</code> and <code>bd_contacts</code> tables · Thrive Peer Support Services
+    Data source: shared Supabase <code>appdata</code> (<code>staff</code>, <code>pm_overrides</code>, <code>pd</code>, <code>bd_leads</code>, <code>bd_referrals</code>, <code>bd_goals</code>, <code>bd_boards</code>, <code>bd_klip_insights</code>, and the shared <code>goals_2027</code> and <code>partner_reviews</code>) plus the <code>bd_lead_submissions</code> and <code>bd_contacts</code> tables · Thrive Peer Support Services
   </div>
 </main>
 </div>
@@ -982,7 +1014,7 @@ catch(e){ console.warn('Supabase client not initialized:', e); }
 // (step 1 of the staged appdata lockdown), and the read pulls only the six keys this
 // page uses. It used to pull the whole appdata table every 60s -- including
 // linkage_notes_raw (every note row with client numbers) and the PRS Worklist caseload.
-const BD_APPDATA_KEYS=['staff','pm_overrides','pd','bd_leads','bd_referrals','bd_goals','bd_boards','bd_klip_insights'];
+const BD_APPDATA_KEYS=['staff','pm_overrides','pd','bd_leads','bd_referrals','bd_goals','bd_boards','bd_klip_insights','goals_2027','partner_reviews'];
 async function bdHeaders(extra){
   // 12/8/26: no public-key fallback. Without a sign-in token the read stops.
   const { data } = await sbClient.auth.getSession();
@@ -1014,6 +1046,63 @@ async function sbUpsertAppdata(key, value){
     alert('Could not save to the shared database — check your connection and try again.\n(' + e.message + ')');
     return false;
   }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 2027 GROWTH PLAN + PARTNER REVIEWS (12/14/26) — shared with
+// client-engagement.html through goals-2027.js. Saves re-read the key and
+// apply only the change, so BD and Client Engagement editing at the same
+// time don't overwrite each other.
+// ══════════════════════════════════════════════════════════════════
+const TG = window.ThriveGoals;
+TG.init({ url:SB_URL, apikey:SB_KEY, headers:bdHeaders });
+const GOALS27 = TG.store('goals_2027', TG.DEFAULT_GOALS);
+const PARTNER_REVIEWS = TG.store('partner_reviews', TG.DEFAULT_PARTNERS);
+function bdPlanSaveBadge(){
+  const b=document.getElementById('planSave'); if(!b) return;
+  const err=[GOALS27,PARTNER_REVIEWS].find(x=>x.lastError && x.queue.length);
+  b.style.display = err ? '' : 'none';
+  if(err){ b.textContent='2027 plan / partner reviews not saved · click to retry'; b.title=err.lastError; }
+}
+[GOALS27,PARTNER_REVIEWS].forEach(st=>st.onStatus(bdPlanSaveBadge));
+document.getElementById('planSave').addEventListener('click', ()=>{ GOALS27.flush(); PARTNER_REVIEWS.flush(); });
+window.addEventListener('beforeunload', e=>{ if(GOALS27.pending()||PARTNER_REVIEWS.pending()){ GOALS27.flush(); PARTNER_REVIEWS.flush(); e.preventDefault(); e.returnValue=''; } });
+function bdStrategyLabel(id){ const st=((GOALS27.data||{}).strategies||[]).find(x=>x.id===id); return st ? 'Strategy '+st.n+': '+st.name : ''; }
+function bdPlanAuto(){ return TG.autoValues({ leads:LEADS }); }
+function renderPlanGlance(){
+  const el=document.getElementById('planGlance'); if(!el || !GOALS27.data || !GOALS27.data.headline) return;
+  const D=GOALS27.data, mk=TG.currentMonth(), mi=TG.MONTHS.indexOf(mk), auto=bdPlanAuto(), ml=TG.monthLabel(mk);
+  const kpi=(lbl,val,sub,cls)=>`<div class="kpi ${cls||''}"><div class="lbl">${lbl}</div><div class="val">${val}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`;
+  const tiles=D.headline.map(h=>{ const a=TG.headlineActual(h,mk), g=h.goals[mi], f=n=>h.money?fmtMoney(n):Math.round(n).toLocaleString('en-US');
+    return kpi(xe(h.name)+' · '+ml, a==null?'—':f(a), 'goal '+f(g)+' · full year '+f(h.fullYear), a==null?'':a>=g?'good':'bad'); }).join('');
+  const strat=['s3','s4'].map(id=>{ const st=D.strategies.find(x=>x.id===id); const status=TG.strategyStatus(st,mk);
+    return kpi('Strategy '+st.n+' · '+ml, xe(status||'Not marked'), xe(st.name)+(st.owner?' · '+xe(st.owner):' · owner not named'), status==='On track'?'good':status==='Behind'?'bad':status==='At risk'?'warn':''); }).join('');
+  const s3=D.strategies.find(x=>x.id==='s3');
+  const meet=s3.measures.find(x=>x.id==='s3_meetings'), poc=s3.measures.find(x=>x.id==='s3_poc');
+  const mt=(meet.targets||{})[mk], pt=(poc.targets||{})[mk];
+  el.innerHTML = tiles + strat +
+    kpi('Provider meetings · '+ml, TG.measureActual(meet,mk,auto)??0, mt?'target '+xe(mt):'monthly target not set', mt?(TG.measureActual(meet,mk,auto)>=Number(mt)?'good':'warn'):'warn') +
+    kpi('Confirmed contacts', TG.measureActual(poc,mk,auto)??0, pt?'target '+xe(pt)+' by month end':'from Leads · target not set', pt?(TG.measureActual(poc,mk,auto)>=Number(pt)?'good':'warn'):'');
+}
+function renderPlanTab(){
+  TG.renderGrowthPlan(document.getElementById('growthPlan'), GOALS27, { mine:['s3','s4'], mineLabel:'BD', auto:bdPlanAuto(),
+    note:'One 2027 growth plan for the ecosystem: BD and Client Engagement read and edit these same rows.', onChange:()=>{ renderPlanGlance(); renderGoals(); } });
+}
+function renderPartnersTab(){
+  TG.renderPartners(document.getElementById('partnerTable'), PARTNER_REVIEWS, { klip:KLIP_INSIGHTS, klipDate:KLIP_SNAPSHOT_DATE, leads:LEADS, side:'bd', onChange:bdPartnerBadge });
+  bdPartnerBadge();
+}
+function bdPartnerBadge(){
+  const b=document.getElementById('prTabBadge'); if(!b) return;
+  const late=TG.upcoming(PARTNER_REVIEWS,7).filter(u=>u.late).length;
+  b.textContent=late; b.style.display=late?'':'none'; b.title=late+' partner meeting or change date passed';
+}
+function bdAddInsightToReview(idx){
+  const r=KLIP_INSIGHTS[idx]; if(!r) return;
+  if(TG.partnerFor(PARTNER_REVIEWS, r.org)){ bdShowTab('partners'); return; }
+  TG.addPartner(PARTNER_REVIEWS, { name:r.org, match:r.org, quadrant: r.status==='Dormant'||r.status==='Cooling' ? 'Fallen off' : 'Develop',
+    numbers:`Klip through ${KLIP_SNAPSHOT_DATE}: ${r.allTime.toLocaleString()} referred, ${fmtPct(r.rate)} engaged, ${fmtMoney(r.charge)} billed; ${r.status}`, bdOwner: currentReviewerName||'' });
+  bdShowTab('partners');
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -1507,14 +1596,17 @@ function renderGoals(){
     return;
   }
   const statusRank={'In Progress':0,'Not Started':1,'Paused':2,'Done':3};
+  // 12/14/26: say how many open goals aren't tied to a 2027 strategy.
+  const untied=visible.filter(g=>g.status!=='Done' && !g.supports).length;
   const groups=GOAL_TIMEFRAMES.map(tf=>({ tf, items:visible.filter(g=>(GOAL_TIMEFRAMES.includes(g.timeframe)?g.timeframe:'Ongoing')===tf) }))
     .filter(g=>g.items.length);
-  el.innerHTML=groups.map(grp=>{
+  el.innerHTML=(untied?`<div class="stale-warning" style="margin:10px 16px">${untied} open goal${untied===1?' isn’t':'s aren’t'} tied to a 2027 strategy. Edit ${untied===1?'it':'them'} and pick the strategy it moves, or ask whether it belongs on the list.</div>`:'')+groups.map(grp=>{
     grp.items.sort((a,b)=>(statusRank[a.status]-statusRank[b.status]) || (a.due||'9999').localeCompare(b.due||'9999'));
     return `<div class="goal-group-hd">${xe(grp.tf)}</div>`+grp.items.map(g=>{
       const overdue = g.due && g.due<today && g.status!=='Done';
       const meta=[];
       if(g.owner) meta.push('Owner: '+xe(g.owner));
+      if(g.supports && bdStrategyLabel(g.supports)) meta.unshift('<span class="bdg todo" style="font-family:inherit">'+xe(bdStrategyLabel(g.supports))+'</span>');
       if(g.due) meta.push(overdue ? `<span class="overdue">Target ${goalFmtDate(g.due)} · past due</span>` : 'Target '+goalFmtDate(g.due));
       const by=g.updatedBy||g.createdBy;
       if(by) meta.push('Updated by '+xe(by)+(g.updatedAt?' '+goalFmtDate(String(g.updatedAt).slice(0,10)):''));
@@ -1531,8 +1623,15 @@ function renderGoals(){
   }).join('');
 }
 
+function bdFillSupports(val){
+  const sel=document.getElementById('glSupports'); if(!sel) return;
+  const st=((GOALS27.data||{}).strategies||[]);
+  sel.innerHTML='<option value="">Not tied to a strategy</option>'+st.map(x=>`<option value="${x.id}">Strategy ${x.n}: ${xe(x.name)}</option>`).join('');
+  sel.value=val||'';
+}
 function bdOpenGoalForm(){
   GOAL_EDIT_ID=null;
+  bdFillSupports('');
   document.getElementById('goalFormTitle').textContent='Add a Goal';
   document.getElementById('glText').value='';
   document.getElementById('glTimeframe').value='This Week';
@@ -1557,6 +1656,7 @@ function bdEditGoal(id){
   document.getElementById('glStatus').value=GOAL_STATUSES.includes(g.status)?g.status:'Not Started';
   document.getElementById('glOwner').value=g.owner||'';
   document.getElementById('glNotes').value=g.notes||'';
+  bdFillSupports(g.supports||'');
   const card=document.getElementById('goalFormCard');
   card.style.display='';
   card.scrollIntoView({behavior:'smooth',block:'center'});
@@ -1572,6 +1672,7 @@ async function bdSaveGoal(){
     status: document.getElementById('glStatus').value,
     owner: document.getElementById('glOwner').value.trim(),
     notes: document.getElementById('glNotes').value.trim(),
+    supports: document.getElementById('glSupports').value,
     updatedBy: currentReviewerName, updatedAt: now,
   };
   const prev=GOALS.slice();
@@ -1907,6 +2008,8 @@ async function bdSaveLead(){
     address: document.getElementById('ldAddress').value.trim(),
     notes: document.getElementById('ldNotes').value.trim(),
     nextSteps: document.getElementById('ldNextSteps').value.trim(),
+    // 12/14/26: Strategy 3 counts leads with a confirmed point of contact.
+    pocConfirmed: document.getElementById('ldPoc').checked ? ((prior && prior.pocConfirmed) || new Date().toISOString().slice(0,10)) : '',
     dateAdded: prior ? (prior.dateAdded || new Date().toISOString()) : new Date().toISOString(),
     lastUpdated: new Date().toISOString(),
     updatedBy: currentReviewerName||'',
@@ -1928,6 +2031,7 @@ async function bdSaveLead(){
   bdCancelLeadEdit();
   renderLeadsTab();
   renderPriorities();
+  renderPlanGlance();
 }
 function bdEditLead(id){
   const l=LEADS.find(x=>x.id===id);
@@ -1950,6 +2054,7 @@ function bdEditLead(id){
   document.getElementById('ldAddress').value=l.address||'';
   document.getElementById('ldNotes').value=l.notes||'';
   document.getElementById('ldNextSteps').value=l.nextSteps||'';
+  document.getElementById('ldPoc').checked=!!l.pocConfirmed;
   document.getElementById('leadFormTitle').textContent='Edit Lead: '+l.org;
   document.getElementById('ldCancelBtn').style.display='';
   window.scrollTo({top:0,behavior:'smooth'});
@@ -1960,6 +2065,7 @@ function bdCancelLeadEdit(){
   document.getElementById('ldType').value='Community Agency';
   document.getElementById('ldStatus').value='New';
   document.getElementById('ldPriority').value='Medium';
+  document.getElementById('ldPoc').checked=false;
   document.getElementById('leadFormTitle').textContent='Add a Lead';
   document.getElementById('ldCancelBtn').style.display='none';
 }
@@ -2045,12 +2151,17 @@ function renderLeadsKPIs(){
   const meetings=LEADS.filter(l=>l.status==='Meeting Scheduled').length;
   const overdue=open.filter(l=>l.nextFollowUp && new Date(l.nextFollowUp)<today).length;
   const won=LEADS.filter(l=>l.status==='Closed - Won').length;
+  const poc=LEADS.filter(l=>l.pocConfirmed).length;
+  const mk=new Date().toISOString().slice(0,7);
+  const provMeetings=LEADS.reduce((s,l)=>s+(l.activity||[]).filter(a=>a.meeting && String(a.date||'').slice(0,7)===mk).length,0);
   const kpi=(lbl,val,sub,cls)=>`<div class="kpi ${cls||''}"><div class="lbl">${lbl}</div><div class="val">${val}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`;
   document.getElementById('leadsKpiRow').innerHTML =
     kpi('Open Leads', open.length) +
     kpi('Meetings Scheduled', meetings, null, meetings?'warn':'') +
     kpi('Overdue Follow-ups', overdue, null, overdue?'bad':'good') +
-    kpi('Closed — Won (all-time)', won, null, won?'good':'');
+    kpi('Closed — Won (all-time)', won, null, won?'good':'') +
+    kpi('Point of Contact Confirmed', poc, 'of '+LEADS.length+' leads · Strategy 3') +
+    kpi('Provider Meetings', provMeetings, 'this month · logged as activity');
 }
 function referralYtdSourceForOrg(org){
   const target=(org||'').trim();
@@ -2072,6 +2183,7 @@ function leadDetailHtml(l){
   const contact=[l.contactName, l.contactPhone, l.contactEmail].filter(Boolean).join(' · ');
   const html=[
     row('Contact', contact),
+    l.pocConfirmed ? `<div><b>Point of contact confirmed:</b> ${xe(l.pocConfirmed)}</div>` : '',
     row('Goal of relationship', l.goal),
     row('Priority', l.priority),
     row('Date initiated', l.dateInitiated),
@@ -2085,7 +2197,7 @@ function leadDetailHtml(l){
   const staleHtml = stale ? `<div class="stale-warning">⚠ No contact logged in ${daysSince(leadLastTouch(l))} days — this lead may be going cold.</div>` : '';
   const activity=(l.activity||[]).slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
   const activityListHtml = activity.length
-    ? activity.map(a=>`<div class="activity-entry"><div class="activity-meta">${xe(new Date(a.date).toLocaleDateString())}${a.author?' · '+xe(a.author):''}</div><div>${xe(a.text)}</div></div>`).join('')
+    ? activity.map(a=>`<div class="activity-entry"><div class="activity-meta">${xe(new Date(a.date).toLocaleDateString())}${a.author?' · '+xe(a.author):''}${a.meeting?' · <b style="color:var(--thrive-blue)">provider meeting</b>':''}</div><div>${xe(a.text)}</div></div>`).join('')
     : '<div style="color:var(--muted);font-size:12px">No activity logged yet — calls, emails, and meetings go here.</div>';
   return `${staleHtml}${gridHtml}
     <div class="activity-log">
@@ -2102,6 +2214,7 @@ function leadDetailHtml(l){
             <option value="60">Follow up in 60 days</option>
             <option value="90">Follow up in 90 days</option>
           </select>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ink-soft)"><input type="checkbox" id="actMeet-${l.id}"> Provider meeting (Strategy 3)</label>
           <button class="btn-g" onclick="bdAddLeadActivity('${l.id}')">Log Activity</button>
         </div>
       </div>
@@ -2124,13 +2237,15 @@ async function bdAddLeadActivity(id){
     logText += ` [Reminder set: follow up in ${remindDays} days — ${dueStr}]`;
   }
   l.activity = l.activity || [];
-  l.activity.push({ date: new Date().toISOString(), author: currentReviewerName||'', text: logText });
+  const meeting=!!(document.getElementById('actMeet-'+id)||{}).checked;
+  l.activity.push(Object.assign({ date: new Date().toISOString(), author: currentReviewerName||'', text: logText }, meeting?{meeting:true}:{}));
   l.lastContactDate = today; // logging activity counts as a contact touch
   l.lastUpdated = new Date().toISOString();
   l.updatedBy = currentReviewerName||'';
   await sbUpsertAppdata('bd_leads', LEADS);
   renderLeadsTab();
   renderPriorities();
+  renderPlanGlance();
 }
 function bdToggleLeadDetail(leadId, detailId){
   const el=document.getElementById(detailId);
@@ -2167,7 +2282,7 @@ function renderLeadsTable(){
     const detailId='lddet-'+idx;
     const open=EXPANDED_LEADS.has(l.id);
     return `<tr class="county-row" onclick="bdToggleLeadDetail('${l.id}','${detailId}')">
-      <td><b>${xe(l.org)}</b>${stale?' <span title="No contact logged in '+daysSince(leadLastTouch(l))+' days" style="color:var(--warn)">⚠</span>':''}${l.city?`<div class="sub" style="color:var(--muted);font-size:10.5px">${xe(l.city)}</div>`:''}</td>
+      <td><b>${xe(l.org)}</b>${l.pocConfirmed?' <span class="bdg good" title="Point of contact confirmed '+xe(l.pocConfirmed)+'" style="font-size:9.5px">POC ✓</span>':''}${stale?' <span title="No contact logged in '+daysSince(leadLastTouch(l))+' days" style="color:var(--warn)">⚠</span>':''}${l.city?`<div class="sub" style="color:var(--muted);font-size:10.5px">${xe(l.city)}</div>`:''}</td>
       <td>${xe(l.type||'—')}</td>
       <td>${xe(l.county||'—')}</td>
       <td><span class="bdg ${leadStatusCls(l.status)}">${xe(l.status||'New')}</span></td>
@@ -3227,9 +3342,9 @@ function renderInsightsTable(){
     const trackedHtml = tracked.inLeads
       ? '<span class="bdg good">✓ Lead on file</span>'
       : (tracked.inReferrals ? '<span class="bdg neutral">In Referral Volume</span>' : '<span class="bdg warn">Not tracked</span>');
-    const actionHtml = tracked.inLeads
-      ? ''
-      : `<button onclick="bdAddInsightAsLead(${idx})">Add as Lead</button>`;
+    const review = TG.partnerFor(PARTNER_REVIEWS, r.org);
+    const actionHtml = (tracked.inLeads ? '' : `<button onclick="bdAddInsightAsLead(${idx})">Add as Lead</button>`) +
+      (review ? `<br><span class="bdg todo" style="margin-top:3px">Partner review: ${xe(review.status||'Planned')}</span>` : `<button onclick="bdAddInsightToReview(${idx})" title="Add to the partner reviews shared with Client Engagement">Add to partner review</button>`);
     return `<tr>
       <td><b>${xe(r.org)}</b></td>
       <td>${r.allTime.toLocaleString()}</td>
@@ -3737,6 +3852,13 @@ function bdShowTab(name){
   document.getElementById('tabDeliverables').style.display = name==='deliverables' ? '' : 'none';
   document.getElementById('tabBoards').style.display = name==='boards' ? '' : 'none';
   document.getElementById('tabContacts').style.display = name==='contacts' ? '' : 'none';
+  document.getElementById('tabPlan').style.display = name==='plan' ? '' : 'none';
+  document.getElementById('tabPartners').style.display = name==='partners' ? '' : 'none';
+  document.getElementById('tabBtnPlan').classList.toggle('active', name==='plan');
+  document.getElementById('tabBtnPartners').classList.toggle('active', name==='partners');
+  if(name==='plan') renderPlanTab();
+  if(name==='partners') renderPartnersTab();
+  if(history.replaceState) history.replaceState(null,'', name==='overview' ? location.pathname : '#'+name);
   document.getElementById('tabBtnContacts').classList.toggle('active', name==='contacts');
   document.getElementById('tabBtnOverview').classList.toggle('active', name==='overview');
   document.getElementById('tabBtnLeads').classList.toggle('active', name==='leads');
@@ -3768,6 +3890,8 @@ async function bdLoadData(){
     const goals=parse('bd_goals'); if(goals && Array.isArray(goals)) GOALS=goals;
     const klip=parse('bd_klip_insights'); if(klip && Array.isArray(klip.rows)){ KLIP_INSIGHTS=klip.rows; KLIP_SNAPSHOT_DATE=klip.snapshotDate||''; }
     const boards=parse('bd_boards'); if(boards && typeof boards==='object') OB_DATA={ tracking:boards.tracking||{}, template:boards.template||null };
+    await GOALS27.load(parse('goals_2027'));
+    await PARTNER_REVIEWS.load(parse('partner_reviews'));
   }
   renderGoals();
   await bdLoadSubmissions();
@@ -3779,6 +3903,10 @@ async function bdLoadData(){
   renderDeliverablesTab();
   renderBoardsTab();
   renderContactsTab();
+  renderPlanGlance();
+  const shown=['plan','partners'].find(t=>document.getElementById('tab'+t[0].toUpperCase()+t.slice(1)).style.display!=='none');
+  if(shown==='plan') renderPlanTab();
+  if(shown==='partners') renderPartnersTab(); else bdPartnerBadge();
 }
 function initMap(){
   map=L.map('map',{scrollWheelZoom:false, zoomSnap:0.25}).setView([40.3,-82.6],7);
@@ -3860,7 +3988,10 @@ function bdBootApp(){
     document.getElementById('bdAcctChip').innerHTML = '<button class="btn-g" style="padding:5px 12px" onclick="bdHandleSignOut()">Sign Out</button>';
   }
   if(!map) initMap(); // sign out + back in on the same page shouldn't re-create the map
-  bdLoadLeaders().then(()=>bdLoadData()).catch(e=>{
+  bdLoadLeaders().then(()=>bdLoadData()).then(()=>{
+    const h=location.hash.slice(1);
+    if(['plan','partners','leads','contacts','boards','insights','deliverables'].includes(h)) bdShowTab(h);
+  }).catch(e=>{
     console.error('Business Development Dashboard failed to fully initialize:', e);
     const m=document.querySelector('main'); if(m) m.insertAdjacentHTML('afterbegin','<div style="background:#fdecea;border:1px solid #f5c2c0;color:#8a1c1c;padding:12px 16px;border-radius:6px;margin:12px 0">Couldn’t load the page: '+String(e.message||e).replace(/[<>&]/g,'')+'</div>');
   });
