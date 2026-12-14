@@ -136,6 +136,9 @@ table.tbl td{padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:
 .phase.now{border:2px solid var(--thrive-blue)}
 ol.std{padding-left:20px} ol.std li{padding:4px 0;font-size:13.5px}
 .note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+.cell-hint{font-size:11px;color:var(--muted);margin-top:3px}.cell-hint.late{color:var(--bad);font-weight:700}.cell-hint.soon{color:#8a6a00;font-weight:700}
+.flash{animation:flash 1.6s ease}@keyframes flash{0%,40%{background:#fbf0c4}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
 .footer-note{text-align:center;font:10.5px 'IBM Plex Mono',monospace;color:var(--muted);margin-top:34px;line-height:1.8}
 .modal{position:fixed;inset:0;background:rgba(26,40,97,.45);display:none;align-items:center;justify-content:center;z-index:1000;padding:20px}
 .modal .card{max-width:640px;width:100%}
@@ -250,7 +253,6 @@ const DEFAULT_ORG = {
   ],
   escalations:[],
   plan:[
-    {id:'p0', phase:1, text:'Set Strategy 1 monthly targets for all 12 months (non-engaged referrals contacted and re-engaged), as the growth plan asks before January', done:false},
     {id:'p1', phase:1, text:'Set baselines for the Strategy 1 leading measures from Pimsy, Klipfolio and the outreach log', done:false},
     {id:'p2', phase:1, text:'Agree on one attempt standard with every department that makes follow-up calls', done:false},
     {id:'p3', phase:1, text:'Agree with the Director of Operations: same definitions in the weekly intake report and the engagement funnel; weekly sync on the calendar', done:false},
@@ -357,87 +359,158 @@ document.getElementById('startDate').addEventListener('change', e=>{ const v=e.t
 // ══════════════════════════════════════════════════════════════════
 // VIEWS
 // ══════════════════════════════════════════════════════════════════
-const TABS=[['goals','2027 Growth Plan'],['today','Today'],['departments','Departments'],['partners','Partner reviews'],['escalations','Escalations'],['plan','Plan'],['rhythm','Rhythm and standards']];
-function cur(){ const h=location.hash.slice(1); return TABS.some(t=>t[0]===h)?h:'today'; }
+const TABS=[['today','My Day'],['goals','2027 Goals'],['partners','Partner Meetings'],['departments','Team Check-ins'],['escalations','Problems Raised'],['plan','Getting Started'],['rhythm','How We Work']];
+function cur(){ const h=location.hash.slice(1).split('/')[0]; return TABS.some(t=>t[0]===h)?h:'today'; }
 const V={};
+function go(tab, arg){
+  if(cur()!==tab) location.hash=tab; else render();
+  setTimeout(()=>{ const el=arg?document.getElementById(arg):document.getElementById('view'); if(el){ el.scrollIntoView({behavior:'smooth',block:'start'}); if(arg){ el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'),1600); } } }, 60);
+}
 
-V.goals = () => `<div class="sec-hd"><h3>2027 Referral Growth Plan</h3><span class="hint">the CEO’s plan · same rows in the BD Dashboard</span><div class="rule"></div></div>
-  <p class="lead">Community referrals 529 → 969 a month and revenue $404,250 → $691,405 a month by December. Client Engagement owns Strategy 1 (follow up with non-engaged referrals) and joins BD on Strategy 3 (meet with all current and past providers). Each month: log the strategy measures, mark the strategy On track, At risk or Behind, and write a corrective plan if it isn’t on track. The leading measures under Strategy 1 are what move it.</p>
-  <div class="card" id="growthPlan"></div>`;
-V.goalsAfter = () => G.renderGrowthPlan(document.getElementById('growthPlan'), goals, { mine:['s1','s3'], mineLabel:'Client Engagement', auto:G.autoValues({leads:LEADS}), note:'One 2027 growth plan for the ecosystem: BD and Client Engagement read and edit these same rows.' });
+// ── The to-do list: everything that needs the director, most urgent first ──
+function ceTodos(){
+  const t=todayIso(), O=org.data, out=[];
+  const D=O.daily[t]||{c:{}};
+  const started=roleDay()>=1;
+  if(started){
+    const left=O.dailyItems.filter((x,i)=>!(D.c||{})[i]).length;
+    if(left) out.push({pri:'soon', text:`Finish today’s checklist (${left} of ${O.dailyItems.length} left)`, why:'Tick each one as you do it. Start with the huddle on the not-yet-reached list.', go:'today', goArg:'checklist', goLabel:'Open checklist'});
+    if([D.over48,D.callbacks,D.own].some(v=>v===''||v==null)) out.push({pri:'soon', text:'Enter today’s three numbers before you leave', why:'Referrals waiting over 48 hours, open callbacks, and the follow-ups you worked yourself. Just counts, no names.', go:'today', goArg:'counts', goLabel:'Enter numbers'});
+    if(Number(D.over48)>0) out.push({pri:'now', text:`${D.over48} referral${Number(D.over48)===1?' is':'s are'} past 48 hours with no call`, why:'Find who owns each one in Pimsy today. If the team can’t get to them, make the calls yourself.', go:'departments', goLabel:'See team check-ins'});
+  }
+  O.departments.forEach(d=>{
+    const n=d.name||'a team', dd=G.daysFromToday(d.next);
+    if(d.next && dd<0) out.push({pri:'now', text:`Check in with ${n}`, why:`This was due ${G.whenText(d.next)}. 15 minutes on their numbers and one fix for the week.`+(d.contact?` Contact: ${d.contact}.`:''), go:'departments', goArg:'dept-'+d.id, goLabel:'Open '+n});
+    else if(d.next && dd<=1) out.push({pri:'now', text:`Check in with ${n} ${G.whenText(d.next)}`, why:'Look at their numbers first: referrals waiting, calls on time, handoffs booked.'+(d.contact?` Contact: ${d.contact}.`:''), go:'departments', goArg:'dept-'+d.id, goLabel:'Open '+n});
+    else if(d.next && dd<=7) out.push({pri:'soon', text:`Check in with ${n} ${G.whenText(d.next)}`, why:d.contact?`Contact: ${d.contact}.`:'Add who you meet with on the Team Check-ins tab.', go:'departments', goArg:'dept-'+d.id, goLabel:'Open '+n});
+  });
+  const noDate=O.departments.filter(d=>!d.next), noWho=O.departments.filter(d=>!String(d.contact||'').trim());
+  const names=list=>list.slice(0,4).map(d=>d.name).join(', ')+(list.length>4?' and '+(list.length-4)+' more':'');
+  if(noDate.length) out.push({pri:started?'soon':'later', text: noDate.length===1?`Pick a date for your first check-in with ${noDate[0].name}`:`Pick first check-in dates for ${noDate.length} teams`, why:names(noDate)+'. Once a date is set, this list reminds you when it’s due.', go:'departments', goLabel:'Set dates'});
+  if(noWho.length) out.push({pri:'later', text: noWho.length===1?`Add who you meet with at ${noWho[0].name}`:`Add who you meet with at ${noWho.length} teams`, why:names(noWho)+'. The manager or director for each check-in.', go:'departments', goLabel:'Add names'});
+  O.escalations.filter(x=>x.status!=='Resolved').forEach(x=>{
+    const age=-G.daysFromToday(x.date||t);
+    if(age>=14) out.push({pri:'soon', text:`Follow up on a problem raised ${age} days ago${x.dept?' with '+x.dept:''}`, why:(x.issue?'“'+x.issue+'”. ':'')+'Is the fix working? Mark it Resolved, or raise it to the next level.', go:'escalations', goArg:'esc-'+x.id, goLabel:'Open it'});
+  });
+  out.push(...G.planTodos(goals, { mine:['s1'], readiness:[], partners, goPlan:'goals', goPartners:'partners' }));
+  const ph=phaseNow();
+  O.plan.filter(x=>x.phase<=ph && !x.done).slice(0,3).forEach(x=>out.push({pri:'later', text:x.text, why:started?'From your Getting Started plan. Tick it off there when done.':'Before your start date, or in your first weeks.', go:'plan', goArg:'plan-'+x.id, goLabel:'Open plan'}));
+  return out;
+}
 
 V.today = () => {
   const t=todayIso(), O=org.data;
   const D=(O.daily[t]||{c:{}, over48:'', callbacks:'', own:'', note:''});
-  const in7 = d => d && daysBetween(t,d)>=0 && daysBetween(t,d)<=7, late = d => d && daysBetween(t,d)<0;
-  const dueDept=O.departments.filter(x=>in7(x.next)||late(x.next));
-  const up=G.upcoming(partners, 7);
   const openE=O.escalations.filter(x=>x.status!=='Resolved');
-  const ph=phaseNow(); const openPlan=O.plan.filter(x=>x.phase<=ph && !x.done);
-  const auto=G.autoValues({leads:LEADS});
   const GD=goals.data, mk=G.currentMonth(), mi=G.MONTHS.indexOf(mk);
   const ref=(GD.headline||[]).find(x=>x.id==='referrals'); const refAct=ref?G.headlineActual(ref,mk):null;
   const s1=(GD.strategies||[]).find(x=>x.id==='s1')||{measures:[]}; const s1st=G.strategyStatus(s1,mk);
   const s1c=s1.measures.find(x=>x.id==='s1_contacted')||{}; const s1t=(s1c.targets||{})[mk], s1a=(s1c.actuals||{})[mk];
-  const pill=(d)=>d?`<span class="pill ${late(d)?'late':'due'}">${late(d)?'overdue · ':''}${fmtDate(d)}</span>`:'';
-  return `<div class="kpi-row">
-      <div class="kpi ${refAct==null?'':refAct>=(ref?ref.goals[mi]:0)?'good':'bad'}"><div class="lbl">Community referrals · ${esc(G.monthLabel(mk))}</div><div class="val">${refAct==null?'—':refAct.toLocaleString('en-US')}</div><div class="sub">goal ${ref?ref.goals[mi].toLocaleString('en-US'):'—'} · CEO growth plan</div></div>
-      <div class="kpi ${s1st==='On track'?'good':s1st==='Behind'?'bad':s1st==='At risk'?'warn':''}"><div class="lbl">Strategy 1 · ${esc(G.monthLabel(mk))}</div><div class="val">${esc(s1st||'Not marked')}</div><div class="sub">follow up with non-engaged referrals</div></div>
-      <div class="kpi ${s1t==null||s1t===''?'warn':''}"><div class="lbl">Non-engaged contacted</div><div class="val">${s1a==null||s1a===''?'—':esc(s1a)}</div><div class="sub">${s1t==null||s1t===''?'monthly target not set yet':'target '+esc(s1t)+' this month'}</div></div>
-      <div class="kpi ${openE.length?'warn':'good'}"><div class="lbl">Open escalations</div><div class="val">${openE.length}</div><div class="sub">manager → director → VP</div></div>
+  const hello = roleDay()<1 ? `Your role starts ${G.prettyDate(O.startDate)}. Here’s what to get ready.` : `Here’s what needs you today, ${G.prettyDate(t)}.`;
+  return `<div id="guide"></div>
+    <div class="sec-hd" style="margin-top:0"><h3>Your to-do list</h3><span class="hint">${esc(hello)}</span><div class="rule"></div></div>
+    <div class="card" id="todoList" style="margin-bottom:18px"></div>
+    <div class="kpi-row">
+      <div class="kpi ${refAct==null?'':refAct>=(ref?ref.goals[mi]:0)?'good':'bad'}"><div class="lbl">Referrals this month (${esc(G.monthLabel(mk))})</div><div class="val">${refAct==null?'—':refAct.toLocaleString('en-US')}</div><div class="sub">the goal is ${ref?ref.goals[mi].toLocaleString('en-US'):'—'}</div></div>
+      <div class="kpi ${s1st==='On track'?'good':s1st==='Behind'?'bad':s1st==='At risk'?'warn':''}"><div class="lbl">How Strategy 1 is going</div><div class="val">${esc(s1st||'Not marked yet')}</div><div class="sub">following up with people who haven’t engaged</div></div>
+      <div class="kpi ${s1t==null||s1t===''?'warn':''}"><div class="lbl">People followed up with</div><div class="val">${s1a==null||s1a===''?'—':esc(s1a)}</div><div class="sub">${s1t==null||s1t===''?'no monthly target yet':'target this month: '+esc(s1t)}</div></div>
+      <div class="kpi ${openE.length?'warn':'good'}"><div class="lbl">Problems still open</div><div class="val">${openE.length}</div><div class="sub">on the Problems Raised tab</div></div>
     </div>
-    <div class="sec-hd"><h3>Today, ${fmtDate(t)}</h3><span class="hint">no client names or identifiers here; the client work list lives in Pimsy</span><div class="rule"></div></div>
     <div class="grid">
-      <div class="card pad"><h4>Daily checklist</h4>${O.dailyItems.map((x,i)=>`<label class="check${D.c[i]?' done':''}"><input type="checkbox" data-day="${i}"${D.c[i]?' checked':''}><span>${esc(x)}</span></label>`).join('')}</div>
-      <div class="card pad"><h4>Today’s counts</h4>
-        <div class="num"><label for="d-over48">Referrals over 48 hours with no attempt</label><input id="d-over48" type="number" min="0" data-dk="over48" value="${esc(D.over48)}"></div>
-        <div class="num"><label for="d-cb">Open callbacks</label><input id="d-cb" type="number" min="0" data-dk="callbacks" value="${esc(D.callbacks)}"></div>
-        <div class="num"><label for="d-own">My own follow-ups worked</label><input id="d-own" type="number" min="0" data-dk="own" value="${esc(D.own)}"></div>
-        <label for="d-note" class="muted" style="display:block;margin-top:8px;font-size:12px">Note for today</label><textarea id="d-note" data-dk="note">${esc(D.note)}</textarea></div>
-      <div class="card pad"><h4>Next 7 days</h4><ul class="list">
-        ${dueDept.map(x=>`<li><span>Check in: ${esc(x.name)}</span>${pill(x.next)}</li>`).join('')}
-        ${up.map(u=>`<li><span>${u.kind==='meeting'?'Partner meeting':'Partner change due'}: ${esc(u.row.name)}</span>${pill(u.date)}</li>`).join('')}
-        ${!dueDept.length&&!up.length?'<li class="muted">No check-ins or partner dates in the next week.</li>':''}</ul>
-        <h4 style="margin-top:14px">Plan items open now (${openPlan.length})</h4><ul class="list">${openPlan.slice(0,5).map(x=>`<li>${esc(x.text)}</li>`).join('')||'<li class="muted">All caught up.</li>'}</ul></div>
+      <div class="card pad" id="checklist"><h4>Today’s checklist</h4><p class="muted" style="font-size:12px;margin:-4px 0 6px">Tick as you go. It starts fresh every morning.</p>${O.dailyItems.map((x,i)=>`<label class="check${D.c[i]?' done':''}"><input type="checkbox" data-day="${i}"${D.c[i]?' checked':''}><span>${esc(x)}</span></label>`).join('')}</div>
+      <div class="card pad" id="counts"><h4>Today’s numbers</h4><p class="muted" style="font-size:12px;margin:-4px 0 6px">Counts only. Client names stay in Pimsy.</p>
+        <div class="num"><label for="d-over48">Referrals waiting more than 48 hours for a first call</label><input id="d-over48" type="number" min="0" data-dk="over48" value="${esc(D.over48)}"></div>
+        <div class="num"><label for="d-cb">Callbacks not returned yet</label><input id="d-cb" type="number" min="0" data-dk="callbacks" value="${esc(D.callbacks)}"></div>
+        <div class="num"><label for="d-own">Follow-up calls I made myself</label><input id="d-own" type="number" min="0" data-dk="own" value="${esc(D.own)}"></div>
+        <label for="d-note" class="muted" style="display:block;margin-top:8px;font-size:12px">Anything to remember from today</label><textarea id="d-note" data-dk="note">${esc(D.note)}</textarea></div>
     </div>`;
 };
+V.todayAfter = () => {
+  G.renderGuide(document.getElementById('guide'), 'ce-myday', 'How this page works', [
+    '<b>Start here every morning.</b> The to-do list shows what needs you, most urgent first. Click the blue button to jump straight to it.',
+    '<b>Work the checklist</b> as you go, and enter today’s three numbers before you leave.',
+    '<b>After each team check-in</b>, click “Checked in today” on the Team Check-ins tab. The next one is set a week out and shows up here when it’s due.',
+    '<b>Once a month</b>, on the 2027 Goals tab: enter Strategy 1’s numbers and mark it On track, At risk or Behind.',
+    '<b>Everything saves by itself.</b> Never type client names here. They stay in Pimsy.'
+  ]);
+  G.renderTodos(document.getElementById('todoList'), ceTodos(), { onGo:go, clearText:'You’re all caught up. Nothing needs you right now.' });
+};
 
-function editTable(key, cols, noun){
+V.goals = () => `<div class="sec-hd"><h3>2027 Goals</h3><span class="hint">the CEO’s plan · BD sees the same thing</span><div class="rule"></div></div>
+  <div id="guideGoals"></div>
+  <div class="card" id="growthPlan"></div>`;
+V.goalsAfter = () => {
+  G.renderGuide(document.getElementById('guideGoals'), 'ce-goals', 'What you do here', [
+    'Your piece is <b>Strategy 1: follow up with people who were referred but haven’t engaged</b>. It’s at the top, marked “Client Engagement.”',
+    '<b>Before January:</b> put a target in each month for the two Strategy 1 numbers. Type January, then click “→ rest of year” to copy it.',
+    '<b>Early each month:</b> pick last month at the top, type what actually happened, and set the status to On track, At risk or Behind.',
+    '<b>If it’s At risk or Behind,</b> a box opens. Write two or three sentences on what you’ll do differently.',
+    'Under Strategy 1, “What drives this strategy” holds the weekly numbers that move it, like calls made within 48 hours. Click “Add value” to record one.'
+  ]);
+  G.renderGrowthPlan(document.getElementById('growthPlan'), goals, { mine:['s1','s3'], mineLabel:'Client Engagement', auto:G.autoValues({leads:LEADS}), note:'BD and Client Engagement see and edit these same numbers.' });
+};
+
+function editTable(key, cols, noun, rowExtra){
   const rows=org.data[key]||[];
-  const head=cols.map(c=>`<th${c.w?` style="width:${c.w}"`:''}>${esc(c.label)}</th>`).join('')+'<th style="width:36px"></th>';
-  const body=rows.map(r=>'<tr>'+cols.map(c=>{
+  const head=cols.map(c=>`<th${c.w?` style="width:${c.w}"`:''}>${esc(c.label)}</th>`).join('')+(rowExtra?'<th style="width:120px"></th>':'')+'<th style="width:36px"></th>';
+  const body=rows.map(r=>`<tr id="${key==='departments'?'dept':'esc'}-${esc(r.id)}">`+cols.map(c=>{
     const v=r[c.k]??''; let f;
     if(c.opts) f=`<select data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}">`+c.opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')+'</select>';
-    else if(c.area) f=`<textarea data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}">${esc(v)}</textarea>`;
-    else f=`<input type="${c.type||'text'}" value="${esc(v)}" data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}">`;
-    return `<td data-l="${esc(c.label)}">${f}</td>`;
-  }).join('')+`<td><button class="btn-x" data-del="${key}" data-id="${esc(r.id)}" aria-label="Delete row">✕</button></td></tr>`).join('');
-  return `<div class="card"><div class="tbl-wrap"><table class="tbl stack"><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+1}" class="muted" style="text-align:center;padding:20px">Nothing here yet.</td></tr>`}</tbody></table></div></div>
-    <div class="row-actions"><button class="btn" data-add="${key}">Add ${esc(noun)}</button></div>`;
+    else if(c.area) f=`<textarea data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}"${c.ph?` placeholder="${esc(c.ph)}"`:''}>${esc(v)}</textarea>`;
+    else f=`<input type="${c.type||'text'}" value="${esc(v)}" data-t="${key}" data-id="${esc(r.id)}" data-k="${c.k}" aria-label="${esc(c.label)}"${c.ph?` placeholder="${esc(c.ph)}"`:''}>`;
+    const hint = c.hint ? c.hint(r) : '';
+    return `<td data-l="${esc(c.label)}">${f}${hint}</td>`;
+  }).join('')+(rowExtra?`<td>${rowExtra(r)}</td>`:'')+`<td><button class="btn-x" data-del="${key}" data-id="${esc(r.id)}" aria-label="Delete row">✕</button></td></tr>`).join('');
+  return `<div class="card"><div class="tbl-wrap"><table class="tbl stack"><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+2}" class="muted" style="text-align:center;padding:20px">Nothing here yet.</td></tr>`}</tbody></table></div></div>
+    <div class="row-actions"><button class="btn" data-add="${key}">+ Add ${esc(noun)}</button></div>`;
 }
 const BLANK={
   departments:()=>({id:G.newId('d'), name:'', calls:'', standard:'', contact:'', status:'Not started', last:'', next:'', note:''}),
   escalations:()=>({id:G.newId('e'), date:todayIso(), dept:'', issue:'', to:'', status:'Open', resolved:''})
 };
-V.departments = () => `<div class="sec-hd"><h3>Departments</h3><span class="hint">each department makes its own follow-up calls</span><div class="rule"></div></div>
-  <p class="lead">Weekly check-ins with managers, monthly with directors. Closing a gap is shared work: you bring the data, the department director and leadership decide the fix with you, and the owning department makes the change. Intake requests go through the Director of Operations.</p>` +
-  editTable('departments',[{k:'name',label:'Department',w:'14%'},{k:'calls',label:'Follow-up they own',area:1},{k:'standard',label:'Standard',area:1},{k:'contact',label:'Manager / director',w:'12%'},{k:'status',label:'Status',opts:DEPT_STATUSES,w:'10%'},{k:'last',label:'Last check-in',type:'date',w:'10%'},{k:'next',label:'Next check-in',type:'date',w:'10%'},{k:'note',label:'Notes',area:1}],'department');
+const dueHint = r => { if(!r.next) return '<div class="cell-hint">no date yet</div>'; const n=G.daysFromToday(r.next); return `<div class="cell-hint ${n<0?'late':n<=1?'soon':''}">${n<0?'overdue, ':''}${esc(G.whenText(r.next))}</div>`; };
+V.departments = () => `<div class="sec-hd"><h3>Team Check-ins</h3><span class="hint">every team makes its own follow-up calls · you keep them on track</span><div class="rule"></div></div>
+  <div id="guideDept"></div>` +
+  editTable('departments',[{k:'name',label:'Team',w:'14%'},{k:'calls',label:'Calls this team makes',area:1},{k:'standard',label:'What “done right” looks like',area:1},{k:'contact',label:'Who you meet with',w:'12%',ph:'Manager or director'},{k:'status',label:'How they’re doing',opts:DEPT_STATUSES,w:'10%'},{k:'last',label:'Last check-in',type:'date',w:'10%'},{k:'next',label:'Next check-in',type:'date',w:'11%',hint:dueHint},{k:'note',label:'Notes and the fix we agreed',area:1}],'team',
+    r=>`<button class="btn-primary" data-checkin="${esc(r.id)}" title="Sets Last check-in to today and the next one a week out">Checked in today</button>`);
+V.departmentsAfter = () => G.renderGuide(document.getElementById('guideDept'), 'ce-dept', 'How check-ins work', [
+  'Each team (Intake, ThriveED, Linkage, Community, Courts and Jail, Clinical) makes its own follow-up calls. Your job is to make sure they happen.',
+  '<b>Weekly, 15 minutes with each manager:</b> look at their numbers together and agree on one fix for the week.',
+  'When you finish, click <b>Checked in today</b>. The next check-in is set for a week out, and your to-do list reminds you.',
+  'If a team keeps missing after a fix was agreed, set “How they’re doing” to <b>Behind</b> and log it on Problems Raised.',
+  'Closing a gap is shared work: you bring the numbers, their director and leadership decide the fix with you. Intake changes go through the Director of Operations.'
+]);
 
-V.partners = () => `<div class="sec-hd"><h3>Partner reviews</h3><span class="hint">shared with BD · same list in the BD Dashboard</span><div class="rule"></div></div>
-  <p class="lead">BD sets up the meeting and owns the relationship; you bring the partner’s funnel in aggregate (referred, reached, intake, first visit, active at 30 days) and lead the problem-solving. Leave with one change on each side, an owner and a date. Monthly for the top Develop partners, quarterly for Core partners.</p>
+V.partners = () => `<div class="sec-hd"><h3>Partner Meetings</h3><span class="hint">shared with BD · Strategy 3</span><div class="rule"></div></div>
+  <div id="guidePart"></div>
   <div class="card" id="partnerTable"></div>`;
-V.partnersAfter = () => G.renderPartners(document.getElementById('partnerTable'), partners, { klip:KLIP, klipDate:KLIP_DATE, leads:LEADS, side:'engagement' });
+V.partnersAfter = () => {
+  G.renderGuide(document.getElementById('guidePart'), 'ce-partners', 'How partner meetings work', [
+    '<b>BD sets up the meeting and owns the relationship.</b> You bring the numbers and lead the problem-solving.',
+    'Before the meeting: look at the partner’s Klip numbers in the first column, and fill in “Where it breaks.”',
+    'At the meeting: agree on <b>one change for Thrive and one for the partner</b>, who owns it, and the date it’s due.',
+    'After the meeting: type both changes, then set the <b>next meeting date</b>. Your to-do list reminds you before it and asks for an update after.',
+    'Numbers only, never client names (42 CFR Part 2).'
+  ]);
+  G.renderPartners(document.getElementById('partnerTable'), partners, { klip:KLIP, klipDate:KLIP_DATE, leads:LEADS, side:'engagement' });
+};
 
-V.escalations = () => `<div class="sec-hd"><h3>Escalations</h3><span class="hint">manager → department director → VP</span><div class="rule"></div></div>
-  <p class="lead">Only misses that repeat after a fix was agreed. Log each one so patterns show up in the monthly director meetings.</p>` +
-  editTable('escalations',[{k:'date',label:'Raised',type:'date',w:'11%'},{k:'dept',label:'Department',w:'14%'},{k:'issue',label:'What keeps missing',area:1},{k:'to',label:'Raised to',w:'14%'},{k:'status',label:'Status',opts:ESC_STATUSES,w:'11%'},{k:'resolved',label:'Resolved',type:'date',w:'11%'}],'escalation');
+V.escalations = () => `<div class="sec-hd"><h3>Problems Raised</h3><span class="hint">when a team keeps missing after a fix was agreed</span><div class="rule"></div></div>
+  <div id="guideEsc"></div>` +
+  editTable('escalations',[{k:'date',label:'Date raised',type:'date',w:'11%'},{k:'dept',label:'Team',w:'14%'},{k:'issue',label:'What keeps going wrong',area:1,ph:'e.g. Linkage transfers arriving with no first visit booked'},{k:'to',label:'Raised with',w:'14%',ph:'Manager, director or VP'},{k:'status',label:'Where it stands',opts:ESC_STATUSES,w:'11%'},{k:'resolved',label:'Date fixed',type:'date',w:'11%'}],'problem');
+V.escalationsAfter = () => G.renderGuide(document.getElementById('guideEsc'), 'ce-esc', 'When to use this', [
+  'Only for misses that <b>keep happening after a fix was agreed</b>. One-off misses get handled in the weekly check-in.',
+  'Go in this order: the <b>manager</b>, then the <b>department director</b>, then the <b>VP</b>.',
+  'Set “Where it stands” to Fix agreed when there’s a plan, and Resolved when it’s working. The date fills in for you.',
+  'Anything open for two weeks shows up on your to-do list.'
+]);
 
-V.plan = () => { const ph=phaseNow(); const O=org.data; return `<div class="sec-hd"><h3>Plan for 2027</h3><span class="hint">first 90 days, then quarterly checkpoints</span><div class="rule"></div><button class="btn" id="openImport">Bring in the draft organizer</button></div>
-  <p class="lead">${roleDay()<1?'The role starts '+fmtDate(O.startDate)+'.':'You are in: '+esc(PHASES[ph-1][1])+'.'} The role is measured on Strategy 1 of the CEO’s 2027 growth plan and its leading measures; the June 30 checkpoint reviews 90-day conversion against the 44% target.</p>
-  <div class="grid">`+PHASES.map(([p,t])=>`<div class="card pad phase${p===ph&&roleDay()>=1?' now':''}"><h4>${esc(t)}</h4>${O.plan.filter(x=>x.phase===p).map(x=>`<label class="check${x.done?' done':''}"><input type="checkbox" data-plan="${esc(x.id)}"${x.done?' checked':''}><span>${esc(x.text)}</span></label>`).join('')}</div>`).join('')+'</div>'; };
+V.plan = () => { const ph=phaseNow(); const O=org.data; return `<div class="sec-hd"><h3>Getting Started</h3><span class="hint">your first 90 days, then the rest of 2027</span><div class="rule"></div><button class="btn" id="openImport">Bring in the draft organizer</button></div>
+  <p class="lead">${roleDay()<1?'The role starts '+esc(G.prettyDate(O.startDate))+'.':'You are in: <b>'+esc(PHASES[ph-1][1])+'</b>.'} Tick items off as you finish them. The open ones for your current stage show on your to-do list. The big checkpoint is June 30: is 90-day conversion heading to 44%?</p>
+  <div class="grid">`+PHASES.map(([p,t])=>`<div class="card pad phase${p===ph&&roleDay()>=1?' now':''}"><h4>${esc(t)}</h4>${O.plan.filter(x=>x.phase===p).map(x=>`<label class="check${x.done?' done':''}" id="plan-${esc(x.id)}"><input type="checkbox" data-plan="${esc(x.id)}"${x.done?' checked':''}><span>${esc(x.text)}</span></label>`).join('')}</div>`).join('')+'</div>'; };
 
-V.rhythm = () => { const O=org.data; return `<div class="sec-hd"><h3>Rhythm</h3><span class="hint">the standing meetings that keep follow-up visible</span><div class="rule"></div></div>
-  <div class="card"><div class="tbl-wrap"><table class="tbl stack"><thead><tr><th style="width:18%">When</th><th>What</th><th style="width:22%">With</th></tr></thead><tbody>`+
+V.rhythm = () => { const O=org.data; return `<div class="sec-hd"><h3>How We Work</h3><span class="hint">the regular meetings, the standard every referral gets, and what to ask on the call</span><div class="rule"></div></div>
+  <div class="card"><div class="tbl-wrap"><table class="tbl stack"><thead><tr><th style="width:18%">How often</th><th>What happens</th><th style="width:22%">With</th></tr></thead><tbody>`+
   O.rhythm.map(r=>`<tr><td data-l="When"><b>${esc(r[0])}</b></td><td data-l="What">${esc(r[1])}</td><td data-l="With">${esc(r[2])}</td></tr>`).join('')+`</tbody></table></div></div>
   <div class="sec-hd"><h3>Standards every referral gets</h3><div class="rule"></div></div><div class="card pad"><ol class="std">${O.standards.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>
   <div class="sec-hd"><h3>When you reach someone: pre-intake checklist</h3><div class="rule"></div></div>
@@ -446,7 +519,9 @@ V.rhythm = () => { const O=org.data; return `<div class="sec-hd"><h3>Rhythm</h3>
 function render(){
   const c=cur();
   const pend=G.upcoming(partners,7).filter(u=>u.late).length;
-  document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===c?'on':''}"${k===c?' aria-current="page"':''}>${l}${k==='partners'&&pend?`<span class="badge">${pend}</span>`:''}</a>`).join('');
+  const nowCount=ceTodos().filter(x=>x.pri==='now').length;
+  document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===c?'on':''}"${k===c?' aria-current="page"':''}>${l}${k==='partners'&&pend?`<span class="badge">${pend}</span>`:''}${k==='today'&&nowCount?`<span class="badge" title="To do now">${nowCount}</span>`:''}</a>`).join('');
+  document.title=(nowCount?'('+nowCount+') ':'')+'Thrive Client Engagement';
   document.getElementById('view').innerHTML=V[c]();
   if(V[c+'After']) V[c+'After']();
 }
@@ -462,19 +537,24 @@ function softRender(){
 // ══════════════════════════════════════════════════════════════════
 document.addEventListener('input', e=>{
   const t=e.target;
-  if(t.dataset.t){ const key=t.dataset.t, id=t.dataset.id, k=t.dataset.k, v=t.value; org.commit(o=>{ const r=(o[key]||[]).find(x=>x.id===id); if(r) r[k]=v; }); }
+  if(t.dataset.t){ const key=t.dataset.t, id=t.dataset.id, k=t.dataset.k, v=t.value; org.commit(o=>{ const r=(o[key]||[]).find(x=>x.id===id); if(!r) return; r[k]=v;
+      // Reminders that set themselves: a check-in date sets the next one a week out;
+      // marking a problem Resolved stamps today's date.
+      if(key==='departments' && k==='last' && v && (!r.next || r.next<=v)) r.next=G.addDays(v,7);
+      if(key==='escalations' && k==='status' && v==='Resolved' && !r.resolved) r.resolved=todayIso(); }); }
   else if(t.dataset.dk){ const day=todayIso(), k=t.dataset.dk, v=t.value; org.commit(o=>{ o.daily[day]=o.daily[day]||{c:{}}; o.daily[day][k]=v; }); }
 });
 document.addEventListener('change', e=>{
   const t=e.target;
   if(t.dataset.day!==undefined){ const day=todayIso(), i=t.dataset.day, v=t.checked; org.commit(o=>{ o.daily[day]=o.daily[day]||{c:{}}; o.daily[day].c=o.daily[day].c||{}; o.daily[day].c[i]=v; }); render(); }
   else if(t.dataset.plan!==undefined){ const id=t.dataset.plan, v=t.checked; org.commit(o=>{ const p=o.plan.find(x=>x.id===id); if(p) p.done=v; }); render(); }
-  else if(t.dataset.t && t.tagName==='SELECT'){ org.flush(); }
+  else if(t.dataset.t && (t.tagName==='SELECT' || t.type==='date')){ org.flush(); render(); }
 });
 document.addEventListener('click', e=>{
   const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.add && BLANK[b.dataset.add]){ const row=BLANK[b.dataset.add](), key=b.dataset.add; org.commit(o=>{ o[key]=o[key]||[]; o[key].push(JSON.parse(JSON.stringify(row))); }, {now:true}); render(); }
   else if(b.dataset.del){ const key=b.dataset.del, id=b.dataset.id; if(!confirm('Delete this row?')) return; org.commit(o=>{ o[key]=(o[key]||[]).filter(x=>x.id!==id); }, {now:true}); render(); }
+  else if(b.dataset.checkin){ const id=b.dataset.checkin, t=todayIso(); org.commit(o=>{ const r=o.departments.find(x=>x.id===id); if(r){ r.last=t; r.next=G.addDays(t,7); if(r.status==='Not started') r.status='On track'; } }, {now:true}); render(); }
   else if(b.id==='openImport'){ document.getElementById('importModal').style.display='flex'; document.getElementById('importText').focus(); }
 });
 

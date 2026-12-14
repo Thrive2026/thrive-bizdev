@@ -404,10 +404,10 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
   </div>
 
   <div class="tab-bar">
-    <button class="tab-btn active" id="tabBtnOverview" onclick="bdShowTab('overview')">Overview</button>
+    <button class="tab-btn active" id="tabBtnOverview" onclick="bdShowTab('overview')">Overview<span id="todoTabBadge" class="inbox-tab-badge" style="display:none;background:var(--bad);color:#fff" title="To do now"></span></button>
     <button class="tab-btn" id="tabBtnPlan" onclick="bdShowTab('plan')">2027 Growth Plan</button>
     <button class="tab-btn" id="tabBtnLeads" onclick="bdShowTab('leads')">Leads<span id="inboxTabBadge" class="inbox-tab-badge" style="display:none"></span></button>
-    <button class="tab-btn" id="tabBtnPartners" onclick="bdShowTab('partners')">Partner Reviews<span id="prTabBadge" class="inbox-tab-badge" style="display:none"></span></button>
+    <button class="tab-btn" id="tabBtnPartners" onclick="bdShowTab('partners')">Partner Meetings<span id="prTabBadge" class="inbox-tab-badge" style="display:none"></span></button>
     <button class="tab-btn" id="tabBtnContacts" onclick="bdShowTab('contacts')">Contacts<span id="ctTabBadge" class="inbox-tab-badge" style="display:none"></span></button>
     <button class="tab-btn" id="tabBtnBoards" onclick="bdShowTab('boards')">County Boards</button>
     <!-- Referral Volume hidden per Brandon 9/10/26 -- manual entry/CSV import wasn't
@@ -432,6 +432,13 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
          priorities here instead of the dashboard inferring them from caseload /
          lead / Klip signals. Stored in appdata key 'bd_goals'. buildPriorities()
          is left in the script, unrendered, in case the flags are wanted back. -->
+    <!-- TO-DO LIST (12/14/26): what needs BD today, most urgent first, built from
+         Leads, the inboxes, County Boards, Referral Insights, the 2027 plan and the
+         shared partner meetings. Each item has a button that jumps to the spot. -->
+    <div id="bdGuide" style="margin-top:6px"></div>
+    <div class="sec-hd" style="margin-top:4px"><h3>Your to-do list</h3><span class="hint" id="todoHello">what needs you, most urgent first</span><div class="rule"></div></div>
+    <div class="card" id="bdTodoList" style="margin-bottom:6px"></div>
+
     <!-- 2027 AT A GLANCE (12/14/26): this month against the CEO's growth plan, from the
          shared appdata 'goals_2027'. Full plan on the 2027 Growth Plan tab. -->
     <div class="sec-hd" style="margin-top:6px"><h3>2027 at a Glance</h3><span class="hint">CEO's referral growth plan · BD owns Strategies 3 and 4</span><div class="rule"></div>
@@ -867,14 +874,14 @@ textarea.ob-tpl{min-height:340px;font-size:13px;line-height:1.55;width:100%}
   <!-- ============================= 2027 GROWTH PLAN TAB (12/14/26) ============================= -->
   <div id="tabPlan" style="display:none">
     <div class="sec-hd" style="margin-top:6px"><h3>2027 Referral Growth Plan</h3><span class="hint">same rows as the Client Engagement page</span><div class="rule"></div></div>
-    <p class="term-line">The CEO’s monthly referral and revenue goals for 2027, loaded after sign-in. BD owns Strategy 3 (meet with all current and past providers) and Strategy 4 (open new markets). Meetings, confirmed contacts and new partners count automatically from Leads. Each month, mark each strategy you own On track, At risk or Behind, with a corrective plan if it isn’t on track.</p>
+    <div id="bdGuidePlan"></div>
     <div class="card" id="growthPlan"></div>
   </div>
 
   <!-- ============================= PARTNER REVIEWS TAB (12/14/26) ============================= -->
   <div id="tabPartners" style="display:none">
-    <div class="sec-hd" style="margin-top:6px"><h3>Partner Reviews</h3><span class="hint">shared with Client Engagement · Strategy 3</span><div class="rule"></div></div>
-    <p class="term-line">BD sets up the meeting and owns the relationship; the Director of Client Engagement brings the partner’s funnel and leads the problem-solving. Leave each meeting with one change on each side, an owner and a date. Add partners here or from Referral Insights.</p>
+    <div class="sec-hd" style="margin-top:6px"><h3>Partner Meetings</h3><span class="hint">shared with Client Engagement · Strategy 3</span><div class="rule"></div></div>
+    <div id="bdGuidePartners"></div>
     <div class="card" id="partnerTable"></div>
   </div>
 
@@ -1084,12 +1091,79 @@ function renderPlanGlance(){
     kpi('Provider meetings · '+ml, TG.measureActual(meet,mk,auto)??0, mt?'target '+xe(mt):'monthly target not set', mt?(TG.measureActual(meet,mk,auto)>=Number(mt)?'good':'warn'):'warn') +
     kpi('Confirmed contacts', TG.measureActual(poc,mk,auto)??0, pt?'target '+xe(pt)+' by month end':'from Leads · target not set', pt?(TG.measureActual(poc,mk,auto)>=Number(pt)?'good':'warn'):'');
 }
+// ── TO-DO LIST (12/14/26) ─────────────────────────────────────────
+function bdTodos(){
+  const out=[], today=goalTodayIso();
+  const openLeads=LEADS.filter(isOpenLead);
+  openLeads.forEach(l=>{
+    const n=TG.daysFromToday(l.nextFollowUp);
+    if(l.nextFollowUp && n<0) out.push({pri:'now', text:`Follow up with ${l.org}`, why:`You planned this for ${TG.prettyDate(l.nextFollowUp)} (${-n} day${n===-1?'':'s'} ago). Call or email, then write one line in the lead’s Activity Log and pick when to follow up next.`+(l.contactName?` Contact: ${l.contactName}${l.contactPhone?', '+l.contactPhone:''}.`:''), go:'lead', goArg:l.id, goLabel:'Open lead'});
+    else if(l.nextFollowUp && n<=3) out.push({pri:n<=0?'now':'soon', text:`Follow up with ${l.org} ${TG.whenText(l.nextFollowUp)}`, why:(l.nextSteps?`Next step you wrote: “${l.nextSteps}”. `:'')+(l.contactName?`Contact: ${l.contactName}.`:''), go:'lead', goArg:l.id, goLabel:'Open lead'});
+    else if(isStaleLead(l)) out.push({pri:'soon', text:`${l.org} has gone quiet`, why:`No contact logged in ${daysSince(leadLastTouch(l))} days. A quick check-in keeps it warm. Then set a follow-up date.`, go:'lead', goArg:l.id, goLabel:'Open lead'});
+    else if(!l.nextFollowUp && STALE_STATUSES.includes(l.status)) out.push({pri:'later', text:`Pick a follow-up date for ${l.org}`, why:'Without a date this list can’t remind you. Log any activity and choose “Follow up in … days.”', go:'lead', goArg:l.id, goLabel:'Open lead'});
+  });
+  LEADS.filter(l=>l.status==='Active Partner' && !l.pocConfirmed).slice(0,5).forEach(l=>out.push({pri:'later', text:`Confirm who to call at ${l.org}`, why:'Strategy 3 asks for a confirmed point of contact at every partner. When you have it, edit the lead and tick “Point of contact confirmed.”', go:'lead', goArg:l.id, goLabel:'Open lead'}));
+  const pend=(SUBMISSIONS||[]).filter(x=>x.status==='new').length;
+  if(pend) out.push({pri:'now', text:`${pend} lead${pend===1?'':'s'} shared by staff ${pend===1?'is':'are'} waiting for you`, why:'Staff sent these from their hubs. Add each to the pipeline, link it to an existing lead, or dismiss it. They can see what you decide.', go:'leads', goLabel:'Review shared leads'});
+  const web=(CONTACTS||[]).filter(c=>c.review_status==='pending').length;
+  if(web) out.push({pri:'soon', text:`${web} new contact${web===1?'':'s'} from the website form`, why:'Someone filled out “Connect with Thrive.” Add them, link them to a lead, or dismiss spam.', go:'contacts', goLabel:'Open Contacts'});
+  const fu=(CONTACTS||[]).filter(c=>c.followup_status==='needs_followup').length;
+  if(fu) out.push({pri:'soon', text:`${fu} newsletter reader${fu===1?'':'s'} clicked or replied`, why:'They showed interest. Route each one to a BD owner for a quick call.', go:'contacts', goLabel:'Open Follow-up Queue'});
+  const dueBoards=OHIO_BOARDS.filter(b=>{ const t=obTrack(b.id); return t.nextFollowUp && t.nextFollowUp<=today && !['Partner','Not a Fit'].includes(obStatus(b.id)); });
+  if(dueBoards.length) out.push({pri:'soon', text:`${dueBoards.length} county board${dueBoards.length===1?' is':'s are'} due for a follow-up`, why:dueBoards.slice(0,3).map(b=>b.name).join(', ')+(dueBoards.length>3?' and more':'')+'. Tick “Follow-up due” on the County Boards tab to see them all.', go:'boards', goLabel:'Open County Boards'});
+  GOALS.filter(g=>g.status!=='Done' && g.due && g.due<today).forEach(g=>out.push({pri:'soon', text:`Goal past its date: ${g.text}`, why:`Target was ${TG.prettyDate(g.due)}. Finish it, set a new date, or pause it.`, go:'overview', goLabel:'See goals'}));
+  KLIP_INSIGHTS.filter(r=>r.status==='Dormant' && !isOrgTracked(r.org).inLeads && !TG.partnerFor(PARTNER_REVIEWS, r.org)).sort((a,b)=>(b.charge||0)-(a.charge||0)).slice(0,3).forEach(r=>out.push({pri:'later', text:`Reach back out to ${r.org}`, why:`They sent ${r.allTime.toLocaleString()} people and billed ${fmtMoney(r.charge)} over the years, but nothing new since 2024. Strategy 3: meet with every past provider.`, go:'insights', goLabel:'See in Referral Insights'}));
+  out.push(...TG.planTodos(GOALS27, { mine:['s3','s4'], readiness:['r_providers'], partners:PARTNER_REVIEWS, goPlan:'plan', goPartners:'partners' }));
+  return out;
+}
+function bdGo(where, arg){
+  if(where==='lead'){
+    bdShowTab('leads'); LF={status:'',owner:'',search:'',staleOnly:false}; ['lfStatus','lfOwner','lfSearch'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+    document.getElementById('lfStaleOnly').checked=false;
+    EXPANDED_LEADS.add(arg); renderLeadsTable();
+    setTimeout(()=>{ const td=document.querySelector(`td[data-lead="${arg}"]`); if(td){ const tr=td.closest('tr'); tr.scrollIntoView({behavior:'smooth',block:'center'}); tr.style.transition='background .6s'; tr.style.background='#fbf0c4'; setTimeout(()=>tr.style.background='',1800); } }, 60);
+    return;
+  }
+  bdShowTab(where);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function renderTodoList(){
+  const el=document.getElementById('bdTodoList'); if(!el) return;
+  if(el.contains(document.activeElement)) return;
+  const items=bdTodos();
+  TG.renderTodos(el, items, { onGo:bdGo, clearText:'You’re all caught up. Nothing needs you right now.' });
+  const now=items.filter(i=>i.pri==='now').length;
+  const b=document.getElementById('todoTabBadge'); if(b){ b.textContent=now; b.style.display=now?'':'none'; }
+  document.title=(now?'('+now+') ':'')+'Thrive Business Development Dashboard';
+  const h=document.getElementById('todoHello'); if(h) h.textContent=`what needs you, most urgent first · ${TG.prettyDate(goalTodayIso())}`;
+  TG.renderGuide(document.getElementById('bdGuide'), 'bd-overview', 'How to use this dashboard', [
+    '<b>Start here every day.</b> The to-do list shows what needs you, most urgent first. Click the blue button to jump straight to it.',
+    '<b>After any call, email or meeting with a partner:</b> open the lead on the Leads tab, write one line in its Activity Log, and pick “Follow up in … days.” That’s your reminder. It comes back on this list when it’s due.',
+    'If it was a <b>meeting with a provider</b>, tick “Provider meeting” before you log it. Once you know who to call there, edit the lead and tick <b>“Point of contact confirmed.”</b> Both count toward Strategy 3 automatically.',
+    '<b>Partner Meetings tab:</b> set up meetings with Client Engagement. After each one, write what each side will change and set the next date.',
+    '<b>Once a month:</b> on the 2027 Growth Plan tab, enter the numbers for Strategies 3 and 4 and mark each one On track, At risk or Behind.'
+  ]);
+}
+
 function renderPlanTab(){
+  TG.renderGuide(document.getElementById('bdGuidePlan'), 'bd-plan', 'What BD does here', [
+    'BD owns <b>Strategy 3: meet with every current and past provider</b> and <b>Strategy 4: open new markets</b>. Both are at the top, marked “BD.”',
+    '<b>Before January:</b> type Justin as the owner, and set a monthly target for each number. Type January, then click “→ rest of year.”',
+    'Some numbers <b>count themselves from Leads</b> (marked “auto”): provider meetings, confirmed contacts and new active partners. Just keep Leads up to date.',
+    '<b>Early each month:</b> pick last month at the top, type the other numbers, and mark each strategy On track, At risk or Behind. If it’s not on track, write two or three sentences on what you’ll do.'
+  ]);
   TG.renderGrowthPlan(document.getElementById('growthPlan'), GOALS27, { mine:['s3','s4'], mineLabel:'BD', auto:bdPlanAuto(),
-    note:'One 2027 growth plan for the ecosystem: BD and Client Engagement read and edit these same rows.', onChange:()=>{ renderPlanGlance(); renderGoals(); } });
+    note:'BD and Client Engagement see and edit these same numbers.', onChange:()=>{ renderPlanGlance(); renderGoals(); renderTodoList(); } });
 }
 function renderPartnersTab(){
-  TG.renderPartners(document.getElementById('partnerTable'), PARTNER_REVIEWS, { klip:KLIP_INSIGHTS, klipDate:KLIP_SNAPSHOT_DATE, leads:LEADS, side:'bd', onChange:bdPartnerBadge });
+  TG.renderGuide(document.getElementById('bdGuidePartners'), 'bd-partners', 'How partner meetings work', [
+    '<b>BD sets up the meeting and owns the relationship.</b> The Director of Client Engagement brings the partner’s numbers and leads the problem-solving.',
+    'Add a partner with “+ Add a partner,” or from the Referral Insights tab (“Add to partner review”).',
+    'At the meeting, agree on <b>one change for Thrive and one for the partner</b>, who owns each, and when it’s due.',
+    'After the meeting: type both changes and set the <b>next meeting date</b>. The to-do list reminds you before it and asks for an update after.',
+    'Numbers only, never client names (42 CFR Part 2).'
+  ]);
+  TG.renderPartners(document.getElementById('partnerTable'), PARTNER_REVIEWS, { klip:KLIP_INSIGHTS, klipDate:KLIP_SNAPSHOT_DATE, leads:LEADS, side:'bd', onChange:()=>{ bdPartnerBadge(); renderTodoList(); } });
   bdPartnerBadge();
 }
 function bdPartnerBadge(){
@@ -1685,6 +1759,7 @@ async function bdSaveGoal(){
   if(!ok){ GOALS=prev; return; }
   bdCloseGoalForm();
   renderGoals();
+  renderTodoList();
 }
 async function bdCycleGoalStatus(id){
   const g=GOALS.find(x=>x.id===id); if(!g) return;
@@ -2032,6 +2107,7 @@ async function bdSaveLead(){
   renderLeadsTab();
   renderPriorities();
   renderPlanGlance();
+  renderTodoList();
 }
 function bdEditLead(id){
   const l=LEADS.find(x=>x.id===id);
@@ -2204,12 +2280,12 @@ function leadDetailHtml(l){
       <div class="activity-log-hd">Activity Log</div>
       <div class="activity-list">${activityListHtml}</div>
       <div class="activity-add">
-        <textarea id="actNote-${l.id}" placeholder="Log a call, email, or meeting — this also updates Last Contact Date to today" rows="2"></textarea>
+        <textarea id="actNote-${l.id}" placeholder="What happened? One line is enough, e.g. “Called Jane, she’ll send the new referral form by Friday.”" rows="2"></textarea>
         <div class="activity-add-row">
           <select id="actRemind-${l.id}">
-            <option value="">No reminder</option>
+            <option value="">No reminder (not recommended)</option>
             <option value="7">Follow up in 7 days</option>
-            <option value="14">Follow up in 14 days</option>
+            <option value="14" selected>Follow up in 14 days</option>
             <option value="30">Follow up in 30 days</option>
             <option value="60">Follow up in 60 days</option>
             <option value="90">Follow up in 90 days</option>
@@ -2246,6 +2322,7 @@ async function bdAddLeadActivity(id){
   renderLeadsTab();
   renderPriorities();
   renderPlanGlance();
+  renderTodoList();
 }
 function bdToggleLeadDetail(leadId, detailId){
   const el=document.getElementById(detailId);
@@ -2282,7 +2359,7 @@ function renderLeadsTable(){
     const detailId='lddet-'+idx;
     const open=EXPANDED_LEADS.has(l.id);
     return `<tr class="county-row" onclick="bdToggleLeadDetail('${l.id}','${detailId}')">
-      <td><b>${xe(l.org)}</b>${l.pocConfirmed?' <span class="bdg good" title="Point of contact confirmed '+xe(l.pocConfirmed)+'" style="font-size:9.5px">POC ✓</span>':''}${stale?' <span title="No contact logged in '+daysSince(leadLastTouch(l))+' days" style="color:var(--warn)">⚠</span>':''}${l.city?`<div class="sub" style="color:var(--muted);font-size:10.5px">${xe(l.city)}</div>`:''}</td>
+      <td data-lead="${xe(l.id)}"><b>${xe(l.org)}</b>${l.pocConfirmed?' <span class="bdg good" title="Point of contact confirmed '+xe(l.pocConfirmed)+'" style="font-size:9.5px">POC ✓</span>':''}${stale?' <span title="No contact logged in '+daysSince(leadLastTouch(l))+' days" style="color:var(--warn)">⚠</span>':''}${l.city?`<div class="sub" style="color:var(--muted);font-size:10.5px">${xe(l.city)}</div>`:''}</td>
       <td>${xe(l.type||'—')}</td>
       <td>${xe(l.county||'—')}</td>
       <td><span class="bdg ${leadStatusCls(l.status)}">${xe(l.status||'New')}</span></td>
@@ -3857,6 +3934,7 @@ function bdShowTab(name){
   document.getElementById('tabBtnPlan').classList.toggle('active', name==='plan');
   document.getElementById('tabBtnPartners').classList.toggle('active', name==='partners');
   if(name==='plan') renderPlanTab();
+  if(name==='overview') renderTodoList();
   if(name==='partners') renderPartnersTab();
   if(history.replaceState) history.replaceState(null,'', name==='overview' ? location.pathname : '#'+name);
   document.getElementById('tabBtnContacts').classList.toggle('active', name==='contacts');
@@ -3904,6 +3982,7 @@ async function bdLoadData(){
   renderBoardsTab();
   renderContactsTab();
   renderPlanGlance();
+  renderTodoList();
   const shown=['plan','partners'].find(t=>document.getElementById('tab'+t[0].toUpperCase()+t.slice(1)).style.display!=='none');
   if(shown==='plan') renderPlanTab();
   if(shown==='partners') renderPartnersTab(); else bdPartnerBadge();

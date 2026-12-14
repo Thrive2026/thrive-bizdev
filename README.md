@@ -32,15 +32,27 @@ None of the plan's figures are built into the files: they load from Supabase aft
 
 Saves re-read the key, apply only the change just made, then write, so BD and Client Engagement editing at once don't overwrite each other. Counts only, with no client names or identifiers.
 
+## To-do lists (12/14/26)
+
+Both pages open on a to-do list: what needs the user now, this week, and when they can, each with a button that jumps to the spot. Nothing is typed into it; it's built from the data:
+
+- **BD (Overview tab):** lead follow-ups due or overdue, leads quiet 60+ days, leads with no follow-up date, active partners with no confirmed contact, shared leads and website contacts waiting, newsletter follow-ups, county board follow-ups due, BD goals past their date, top dormant referral sources with no lead, and Strategy 3 and 4 tasks (owner, targets, monthly numbers and status, catch-up plan).
+- **Client Engagement (My Day tab):** the daily checklist and numbers, team check-ins due or overdue, problems open two weeks, Getting Started items, Strategy 1 tasks.
+- **Both:** partner meetings coming up, passed without an update, or not scheduled.
+
+Reminders set themselves: logging lead activity defaults to "follow up in 14 days"; "Checked in today" on a team sets the next check-in a week out; marking a problem Resolved stamps the date. Reminders only appear when someone opens the page; there are no emails yet.
+
+Each tab has a short "how this works" box; "Got it, hide this" remembers the choice in that browser.
+
 ## Client Engagement page
 
-Tabs: 2027 Growth Plan, Today (daily checklist and counts, next 7 days), Departments, Partner reviews, Escalations, Plan (first 90 days from the 1/1/2027 start, then quarterly checkpoints including June 30), Rhythm and standards. Its own working state is in appdata `engagement_organizer`, created on first edit. "Bring in the draft organizer" (Plan tab) imports the old organizer's "Copy backup". Same `org_wide` sign-in as the BD hub.
+Tabs: My Day (to-do list, checklist, today's numbers), 2027 Goals, Partner Meetings, Team Check-ins, Problems Raised, Getting Started (first 90 days from the 1/1/2027 start, then quarterly checkpoints including June 30), How We Work. Its own working state is in appdata `engagement_organizer`, created on first edit. "Bring in the draft organizer" (Plan tab) imports the old organizer's "Copy backup". Same `org_wide` sign-in as the BD hub.
 
 ## Tabs
 
 - **Overview:** 2027 at a Glance (this month's referrals and revenue against goal, Strategy 3 and 4 status, provider meetings, confirmed contacts), then the Goals & Priorities panel (each goal can be tied to the strategy it moves; untied open goals are flagged) (the BD team enters these, key `bd_goals`) above the county caseload/capacity map and table.
 - **2027 Growth Plan** (12/14/26): the shared plan; BD's strategies listed first.
-- **Partner Reviews** (12/14/26): the shared partner list. Referral Insights rows have "Add to partner review".
+- **Partner Meetings** (12/14/26): the shared partner list. Referral Insights rows have "Add to partner review".
 - **Leads:** the pipeline (12/14/26: "Point of contact confirmed" box and a "Provider meeting" tick on activity, both counted for Strategy 3) (add, edit, delete; key `bd_leads`) plus the **Shared Leads inbox**. Staff send leads with "Share a Lead" in any hub, and they land in the `bd_lead_submissions` table. For each one, BD can add it to the pipeline, link it to an existing lead, or dismiss it. The submitter sees the outcome in their own hub.
 - **Contacts** (11/9/26): the master contact list for the external newsletter.
   - **Website Inbox:** submissions from `connect.html`. For each: add and link to a matching lead, add and create a lead, add to contacts only, or dismiss (spam/duplicates). An email that's already in the list merges into the existing contact.

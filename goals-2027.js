@@ -33,8 +33,7 @@ G.KEYS = { goals:'goals_2027', partners:'partner_reviews' };
 G.who = '';
 
 // ---------------------------------------------------------------------------
-// Defaults, used only until the appdata row exists (the seed SQL writes the
-// same content). Built from the CEO's "Thrive 2027 Referral Growth Plan"
+// Shape of the plan. Built from the CEO's "Thrive 2027 Referral Growth Plan"
 // (12/14/26): two headline goals, five strategies, owners and monthly
 // targets. Under each strategy sit the leading measures from the Director of
 // Client Engagement role proposal and BD's partner work. Targets and owners
@@ -46,67 +45,15 @@ G.MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','N
 G.SOURCES = [['self','Self-referrals'],['treatment','Treatment providers'],['courts','Courts'],['jails','Jails'],['other','Community and other']];
 G.STRATEGY_STATUSES = ['On track','At risk','Behind'];
 G.OWNERS = ['Client Engagement','BD','Shared','Clinical','Community','Linkage','Operations','Marketing'];
-G.DEFAULT_GOALS = {
-  year: 2027,
-  source: 'Thrive 2027 Referral Growth Plan (CEO, 12/14/26)',
-  headline: [
-    { id:'referrals', name:'Community referrals', money:false, start:529, end:969, fullYear:8988, rule:'Rises by 40 a month',
-      goals: Array.from({length:12}, (_,i)=>529+40*i), actuals:{} },
-    { id:'revenue', name:'Revenue', money:true, start:404250, end:691405, fullYear:6434499, rule:'Grows 5% a month',
-      goals: Array.from({length:12}, (_,i)=>Math.round(404250*Math.pow(1.05,i))), actuals:{} }
-  ],
-  readiness: [
-    { id:'r_owners', text:'Name an owner for each of the five strategies', auto:'owners', done:false },
-    { id:'r_targets', text:'Set a monthly target for each measure', auto:'targets', done:false },
-    { id:'r_intake', text:'Make sure intake records the referral source and how each referral heard about Thrive', done:false, by:'' },
-    { id:'r_providers', text:'List every current and past provider, court and jail contact, and schedule meetings for Q1', done:false, by:'' }
-  ],
-  strategies: [
-    { id:'s1', n:1, name:'Follow up with non-engaged referrals', what:'Contact every referral that has not engaged, quickly and more than once', sources:'All sources', suggested:'Director of Client Engagement', owner:'', note:'Follow-up mainly turns existing referrals into admissions, so it shows in revenue more than in referral counts.', status:{},
-      measures:[ { id:'s1_contacted', name:'Non-engaged referrals contacted', targets:{}, actuals:{} }, { id:'s1_reengaged', name:'Non-engaged referrals re-engaged into services', targets:{}, actuals:{} } ] },
-    { id:'s2', n:2, name:'Every staff member is an ambassador', what:'Prepare every staff member to share what Thrive offers and how to refer', sources:'Self-referrals, community', suggested:'', owner:'', note:'Can only be measured if intake asks every new referral how they heard about Thrive.', needsHowHeard:true, status:{},
-      measures:[ { id:'s2_oriented', name:'Staff completing ambassador orientation', targets:{}, actuals:{} }, { id:'s2_credited', name:'Referrals credited to staff outreach', targets:{}, actuals:{} } ] },
-    { id:'s3', n:3, name:'Meet with all current and past providers', what:'Meet with each current and past referral partner, confirm a point of contact and renew the pipeline', sources:'Treatment providers, courts, jails', suggested:'BD (VP of Engagement and Relations), with Client Engagement', owner:'', note:'Meetings and confirmed contacts are counted from BD Leads: log the meeting as activity and tick “Point of contact confirmed”.', status:{},
-      measures:[ { id:'s3_meetings', name:'Provider meetings held', auto:'leadMeetings', targets:{}, actuals:{} }, { id:'s3_poc', name:'Providers with a confirmed point of contact', auto:'leadPoc', targets:{}, actuals:{} }, { id:'s3_pastrefs', name:'Referrals from re-engaged past providers', targets:{}, actuals:{} } ] },
-    { id:'s4', n:4, name:'Open new markets opportunistically', what:'Enter new areas or partnerships as openings come up', sources:'All sources', suggested:'BD', owner:'', note:'New partners are counted from BD Leads when a lead moves to Active Partner.', status:{},
-      measures:[ { id:'s4_opened', name:'New markets or referral partners opened', auto:'leadNewPartners', targets:{}, actuals:{} }, { id:'s4_refs', name:'Referrals from new markets', targets:{}, actuals:{} } ] },
-    { id:'s5', n:5, name:'Enhanced marketing and awareness', what:'Raise community awareness of Thrive and our services', sources:'Self-referrals', suggested:'', owner:'', note:'Can only be measured if intake asks every new referral how they heard about Thrive. Website form contacts land in the BD hub’s Contacts tab.', needsHowHeard:true, status:{},
-      measures:[ { id:'s5_inquiries', name:'Inbound inquiries from marketing', targets:{}, actuals:{} }, { id:'s5_selfrefs', name:'Self-referrals attributed to marketing', targets:{}, actuals:{} } ] }
-  ],
-  // Leading measures: what moves each strategy. From the Director of Client
-  // Engagement role proposal (SLG deck: Pimsy, Klipfolio, outreach log, 11/30/26).
-  measures: [
-    { id:'conv90', fa:'s1', headline:true, name:'Community Services referrals that become clients within 90 days', owner:'Client Engagement', unit:'%', dir:'up', baseline:'38.8', baselineNote:'Jan–Aug 2026', target:'44', cadence:'Weekly', source:'Pimsy + Klipfolio', vals:[] },
-    { id:'first48', fa:'s1', name:'First attempt within 48 hours', owner:'Client Engagement', unit:'%', dir:'up', baseline:'36', baselineNote:'2026; median 3–4 days', target:'80', cadence:'Daily', source:'Pimsy outreach log', vals:[] },
-    { id:'cbSameDay', fa:'s1', name:'Callbacks returned the same day', owner:'Client Engagement', unit:'%', dir:'up', baseline:'', baselineNote:'Not measured yet', target:'100', cadence:'Daily', source:'Outreach log', vals:[] },
-    { id:'noAttempt7', fa:'s1', name:'Referrals with no attempt after 7 days, per month', owner:'Client Engagement', unit:'', dir:'down', baseline:'12', baselineNote:'about 150 a year', target:'0', cadence:'Daily', source:'Pimsy outreach log', vals:[] },
-    { id:'reachedLive', fa:'s1', name:'Called referrals reached live', owner:'Client Engagement', unit:'%', dir:'up', baseline:'25', baselineNote:'2026', target:'40', cadence:'Weekly', source:'Outreach log', vals:[] },
-    { id:'refToIntake', fa:'s1', name:'Referral to intake, median days', owner:'Operations', unit:' days', dir:'down', baseline:'4.5', baselineNote:'median 4–5 days', target:'7', cadence:'Weekly', source:'Pimsy + Klipfolio', vals:[] },
-    { id:'intakeToVisit', fa:'s1', name:'Intake to first peer visit, median days', owner:'Community', unit:' days', dir:'down', baseline:'', baselineNote:'Set in Q1 2027', target:'', cadence:'Weekly', source:'Klipfolio (H0038)', vals:[] },
-    { id:'linkToComm', fa:'s1', name:'Linkage → Community conversion', owner:'Linkage', unit:'%', dir:'up', baseline:'14', baselineNote:'2025–26', target:'40', cadence:'Monthly', source:'Pimsy + Klipfolio', vals:[] },
-    { id:'onCall', fa:'s1', name:'Calling hours covered by an on-call intake clinician', owner:'Clinical', unit:'%', dir:'up', baseline:'', baselineNote:'Not measured yet', target:'100', cadence:'Weekly', source:'Clinical schedule', vals:[] },
-    { id:'billedPer', fa:'s1', name:'Billed services per engaged client, first 90 days', owner:'Community', unit:'', dir:'up', baseline:'5.4', baselineNote:'2026', target:'6.3', cadence:'Monthly', source:'Klipfolio', vals:[] },
-    { id:'howHeard', fa:'s2', name:'New referrals with “how they heard about Thrive” recorded', owner:'Operations', unit:'%', dir:'up', baseline:'', baselineNote:'Not captured yet', target:'100', cadence:'Monthly', source:'Pimsy intake', vals:[] },
-    { id:'namedPartner', fa:'s3', name:'Referrals with a named partner', owner:'Shared', unit:'%', dir:'up', baseline:'76', baselineNote:'2026', target:'90', cadence:'Monthly', source:'Pimsy referral source', vals:[] },
-    { id:'uhConv', fa:'s3', name:'UH referrals that become clients', owner:'Shared', unit:'%', dir:'up', baseline:'7', baselineNote:'2025–26', target:'15', cadence:'Monthly', source:'Pimsy + Klipfolio', vals:[] },
-    { id:'dormantBack', fa:'s3', name:'Dormant agencies sending referrals again', owner:'BD', unit:'', dir:'up', baseline:'0', baselineNote:'of 56 with no referrals in 2025–26 ($1.63M billed historically)', target:'', cadence:'Monthly', source:'Pimsy referral source', vals:[] },
-    { id:'clientsFromBD', fa:'s3', name:'Clients from BD partners (referrals that became clients)', owner:'Shared', unit:'', dir:'up', baseline:'', baselineNote:'Set from Q4 2026', target:'', cadence:'Quarterly', source:'Pimsy + Klipfolio', vals:[] }
-  ]
-};
+// The plan's figures (CEO goals, baselines, partner numbers) are NOT built into
+// this file: the site is publicly served. They live only in Supabase, loaded
+// after sign-in. "2027 Goals Seed.sql" (kept out of the repo) writes them once.
+G.DEFAULT_GOALS = { year: 2027 };
 
 G.QUADRANTS = ['Core partners','Develop','Review','Screen and educate','Contract track','Fallen off'];
 G.REVIEW_STATUSES = ['Planned','Meeting set','Change agreed','Working','Moved','Closed'];
-// match = words that pick this partner's rows out of the Klip referral-source
-// snapshot (bd_klip_insights). Separate several with "|". Whole words only.
-G.DEFAULT_PARTNERS = { rows: [
-  { id:'pr_uh', name:'UH, all sites', match:'UH|University Hospitals', quadrant:'Develop', numbers:'3,284 referred; 14% engaged all time; deck 7%', breaks:'Motivation fades after discharge; cold call from a stranger', ours:'Hospital PRS makes the follow-up call and pre-screens', theirs:'', owner:'', due:'', next:'', bdOwner:'', status:'Planned', notes:'' },
-  { id:'pr_mtc', name:'Mt Carmel', match:'Mt Carmel', quadrant:'Core partners', numbers:'1,655 referred; 27% engaged all time; deck 58%', breaks:'', ours:'', theirs:'', owner:'', due:'', next:'', bdOwner:'', status:'Planned', notes:'' },
-  { id:'pr_wl', name:'Windsor Laurelwood', match:'Windsor Laurelwood', quadrant:'Develop', numbers:'1,110 referred; 47% engaged all time; deck 40%', breaks:'Gap between discharge and first community visit', ours:'First visit booked before discharge', theirs:'', owner:'', due:'', next:'', bdOwner:'', status:'Planned', notes:'' },
-  { id:'pr_srv', name:'SunRise Vista', match:'SunRise Vista', quadrant:'Develop', numbers:'635 referred; 43% engaged all time; deck 36%', breaks:'Gap between discharge and first community visit', ours:'First visit booked before discharge', theirs:'', owner:'', due:'', next:'', bdOwner:'', status:'Planned', notes:'' },
-  { id:'pr_bcl', name:'Buckeye Community Linkage', match:'Buckeye Community Linkage Program', quadrant:'Develop', numbers:'2,450 referred; 86% engaged all time; deck 25% into Community', breaks:'Handoff into Community', ours:'', theirs:'', owner:'', due:'', next:'', bdOwner:'', status:'Planned', notes:'' },
-  { id:'pr_tl', name:'Thrive Linkage (internal)', match:'Thrive Linkage', quadrant:'Develop', numbers:'505 referred; 16% engaged all time; deck 14%', breaks:'Handoff between two Thrive programs', ours:'Named peer before transfer; first visit booked before Linkage closes', theirs:'', owner:'', due:'', next:'', bdOwner:'', status:'Planned', notes:'' },
-  { id:'pr_adc', name:'Cuyahoga County ADC', match:'Cuyahoga County ADC', quadrant:'Core partners', numbers:'353 referred; 86% engaged all time; deck 71%', breaks:'Works today', ours:'Outcome updates; ask about unmet needs', theirs:'', owner:'', due:'', next:'', bdOwner:'', status:'Planned', notes:'' }
-]};
+// Partner rows also live only in Supabase (appdata 'partner_reviews').
+G.DEFAULT_PARTNERS = { rows: [] };
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -208,11 +155,11 @@ G.latest = (m, auto) => {
 };
 G.status = (m, auto) => {
   const l = G.latest(m, auto), t = num(m.target), b = num(m.baseline);
-  if(t==null) return { key:'notarget', label:'Target not set' };
-  if(!l || num(l.v)==null) return { key:'nodata', label:'No data yet' };
+  if(t==null) return { key:'notarget', label:'Needs a target' };
+  if(!l || num(l.v)==null) return { key:'nodata', label:'Not entered yet' };
   const v = num(l.v);
-  if(m.dir==='down' ? v<=t : v>=t) return { key:'met', label:'Met' };
-  if(b!=null && (m.dir==='down' ? v<b : v>b)) return { key:'moving', label:'Moving' };
+  if(m.dir==='down' ? v<=t : v>=t) return { key:'met', label:'Hit' };
+  if(b!=null && (m.dir==='down' ? v<b : v>b)) return { key:'moving', label:'Improving' };
   return { key:'behind', label:'Behind' };
 };
 G.progress = (m, auto) => {
@@ -307,7 +254,7 @@ G.renderGrowthPlan = function(el, store, opts){
   opts = opts || {};
   if(!el || !store.data) return;
   const D = store.data;
-  if(!D.headline || !D.strategies){ el.innerHTML='<div class="tg-empty">The saved 2027 goals are in an older format. Run “2027 Goals Seed.sql” again to load the CEO’s growth plan.</div>'; return; }
+  if(!D.headline || !D.strategies){ el.innerHTML='<div class="tg-empty">The 2027 growth plan isn’t loaded yet. Run “2027 Goals Seed.sql” in the Supabase SQL editor (see the README), then reload.</div>'; return; }
   const ui = UI.get(el) || { month:G.currentMonth(), open:null, editing:null, support:{} };
   UI.set(el, ui);
   if(el.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
@@ -322,14 +269,14 @@ G.renderGrowthPlan = function(el, store, opts){
     return `<div class="gp-tile">
       <div class="tg-hl-lbl">${esc(h.name)} · ${esc(G.monthLabel(mk))}</div>
       <div class="gp-big"><b>${fmtH(h, act)}</b><span>actual</span><span class="tg-arrow">vs</span><b>${fmtH(h, goal)}</b><span>goal</span>
-        <span class="tg-pill tg-${st}">${{met:'At or above goal',behind:'Below goal',nodata:'No actual yet'}[st]}</span></div>
+        <span class="tg-pill tg-${st}">${{met:'At or above goal',behind:'Below goal',nodata:'Not entered yet'}[st]}</span></div>
       <div class="tg-note">Year to date (${ytd.months} month${ytd.months===1?'':'s'} reported): <b>${fmtH(h, ytd.act)}</b> of <b>${fmtH(h, ytd.goal)}</b> goal · Full year goal <b>${fmtH(h, h.fullYear)}</b> · ${esc(h.rule)}</div>
       ${chart(h, mk)}
     </div>`;
   }).join('');
 
   // B. entry for the month
-  const entry = ed ? `<details class="gp-entry" data-entry="1"${ui.entryOpen?' open':''}><summary>Enter ${esc(G.monthLabel(mk))} actuals (referrals and revenue by source)</summary>
+  const entry = ed ? `<details class="gp-entry" data-entry="1"${ui.entryOpen?' open':''}><summary>Enter ${esc(G.monthLabel(mk))} referral and revenue numbers</summary>
     <div class="gp-entry-grid">${D.headline.map(h => { const a=(h.actuals||{})[mk]||{}; return `<div><div class="tg-lbl">${esc(h.name)}</div>
       ${G.SOURCES.map(([k,l])=>`<label class="gp-src">${esc(l)}<input type="number" step="any" min="0" data-gp="hl" data-h="${h.id}" data-f="${k}" value="${esc((a.bySource||{})[k])}"></label>`).join('')}
       <label class="gp-src gp-total">Total<input type="number" step="any" min="0" data-gp="hl" data-h="${h.id}" data-f="total" value="${esc(a.total)}" placeholder="${(()=>{ const t=G.headlineActual(Object.assign({},h,{actuals:{[mk]:Object.assign({},a,{total:''})}}),mk); return t==null?'':'sum: '+t.toLocaleString('en-US'); })()}" title="Leave blank to use the sum of the sources"></label>
@@ -338,7 +285,7 @@ G.renderGrowthPlan = function(el, store, opts){
 
   // C. readiness
   const ready = G.readiness(D);
-  const readyHtml = `<div class="gp-ready"><div class="tg-hl-lbl">Before January</div>${ready.map(r=>`<label class="gp-check${r.done?' done':''}">
+  const readyHtml = `<div class="gp-ready"><div class="tg-hl-lbl">Before January 1 (from the CEO’s plan)</div>${ready.map(r=>`<label class="gp-check${r.done?' done':''}">
       <input type="checkbox" ${r.auto?'disabled':''} data-gp="ready" data-r="${r.id}"${r.done?' checked':''}><span>${esc(r.text)}${r.detail?` <span class="tg-note">· ${esc(r.detail)}</span>`:''}${r.auto?' <span class="tg-auto">auto</span>':''}</span></label>`).join('')}</div>`;
 
   // D. strategies
@@ -356,20 +303,20 @@ G.renderGrowthPlan = function(el, store, opts){
         <td data-l="${esc(G.monthLabel(mk))} target">${ed?`<input type="number" step="any" min="0" data-gp="mt" data-s="${s.id}" data-m="${sm.id}" value="${t==null?'':t}" aria-label="Target">`:(t==null?'—':t)}
           ${ed && t!=null && mi<11?`<button type="button" class="gp-fill" data-fill="${s.id}|${sm.id}" title="Use this target for every later month">→ rest of year</button>`:''}</td>
         <td data-l="${esc(G.monthLabel(mk))} actual">${sm.auto||!ed ? `<b>${a==null?'—':a}</b>` : `<input type="number" step="any" min="0" data-gp="ma" data-s="${s.id}" data-m="${sm.id}" value="${a==null?'':a}" aria-label="Actual">`}</td>
-        <td data-l="Year to date">${ytdA.toLocaleString('en-US')}${ytdT?` <span class="tg-note">of ${ytdT.toLocaleString('en-US')}</span>`:''}</td>
-        <td data-l=""><span class="tg-pill tg-${st}">${{met:'Met',behind:'Below',nodata:'No actual',notarget:'No target'}[st]}</span></td></tr>`;
+        <td data-l="So far this year">${ytdA.toLocaleString('en-US')}${ytdT?` <span class="tg-note">of ${ytdT.toLocaleString('en-US')}</span>`:''}</td>
+        <td data-l=""><span class="tg-pill tg-${st}">${{met:'Hit',behind:'Short',nodata:'Not entered yet',notarget:'Needs a target'}[st]}</span></td></tr>`;
     }).join('');
     return `<div class="gp-strat${mine.includes(s.id)?' gp-mine':''}">
       <div class="gp-strat-hd"><div><div class="gp-n">Strategy ${s.n}${mine.includes(s.id)?` <span class="gp-yours">${esc(opts.mineLabel||'Yours')}</span>`:''}</div>
         <h4>${esc(s.name)}</h4><div class="tg-note">${esc(s.what)} · Moves: ${esc(s.sources)}</div></div>
         <div class="gp-owner"><label class="tg-lbl">Owner${ed?'':''}<input type="text" data-gp="owner" data-s="${s.id}" value="${esc(s.owner)}" placeholder="${esc(s.suggested?'Suggested: '+s.suggested:'Not named yet')}" ${ed?'':'disabled'}></label>
-          <label class="tg-lbl">${esc(G.monthLabel(mk))} status<select data-gp="status" data-s="${s.id}" ${ed?'':'disabled'}><option value="">Not marked</option>${G.STRATEGY_STATUSES.map(o=>`<option${o===stObj.status?' selected':''}>${o}</option>`).join('')}</select></label>
+          <label class="tg-lbl">${esc(G.monthLabel(mk))} status<select data-gp="status" data-s="${s.id}" ${ed?'':'disabled'}><option value="">Not marked yet</option>${G.STRATEGY_STATUSES.map(o=>`<option${o===stObj.status?' selected':''}>${o}</option>`).join('')}</select></label>
           ${stObj.status?`<span class="tg-pill tg-${STAT_CLS[stObj.status]}">${esc(stObj.status)}</span>`:''}</div></div>
       ${s.needsHowHeard && !intakeReady ? `<div class="gp-warn">Not measurable yet: intake has to ask every new referral how they heard about Thrive (see “Before January”).</div>` : ''}
-      <div class="tg-scroll"><table class="tg-table tg-stack gp-mt"><thead><tr><th>Monthly measure</th><th>${esc(G.monthLabel(mk))} target</th><th>${esc(G.monthLabel(mk))} actual</th><th>Year to date</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${(stObj.status==='At risk'||stObj.status==='Behind'||stObj.note)?`<label class="tg-lbl gp-plan">Corrective plan / note for ${esc(G.monthLabel(mk))}<textarea data-gp="statusNote" data-s="${s.id}" ${ed?'':'disabled'}>${esc(stObj.note)}</textarea></label>`:''}
+      <div class="tg-scroll"><table class="tg-table tg-stack gp-mt"><thead><tr><th>What we count each month</th><th>${esc(G.monthLabel(mk))} target</th><th>${esc(G.monthLabel(mk))} actual</th><th>So far this year</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${(stObj.status==='At risk'||stObj.status==='Behind'||stObj.note)?`<label class="tg-lbl gp-plan">What we’ll do to get back on track (${esc(G.monthLabel(mk))})<textarea data-gp="statusNote" data-s="${s.id}" ${ed?'':'disabled'}>${esc(stObj.note)}</textarea></label>`:''}
       <div class="tg-note">${esc(s.note||'')}</div>
-      ${lead.length?`<details class="gp-lead" data-support="${s.id}"${open?' open':''}><summary>Leading measures (${lead.length}) · what moves this strategy</summary>${lead.map(m=>measureRow(m, auto, ui, opts)).join('')}</details>`:''}
+      ${lead.length?`<details class="gp-lead" data-support="${s.id}"${open?' open':''}><summary>What drives this strategy (${lead.length}): check these weekly</summary>${lead.map(m=>measureRow(m, auto, ui, opts)).join('')}</details>`:''}
     </div>`;
   }).join('');
 
@@ -521,21 +468,21 @@ G.renderPartners = function(el, store, opts){
       <td data-l="Partner" style="width:13%"><input type="text" data-pr="${esc(r.id)}" data-k="name" value="${esc(r.name)}" aria-label="Partner" class="tg-strong">
         <div class="tg-note">${k ? `Klip: <b>${k.allTime.toLocaleString()}</b> referred · <b>${Math.round(k.rate*100)}%</b> engaged · <b>$${Math.round(k.charge).toLocaleString()}</b> billed${k.sources>1?' · '+k.sources+' sources':''}` : 'No Klip match'}${lead?`<br>Lead: ${esc(lead.status||'New')}${lead.owner?' · '+esc(lead.owner):''}`:''}</div>
         <details class="tg-match"><summary>match</summary><input type="text" data-pr="${esc(r.id)}" data-k="match" value="${esc(r.match)}" aria-label="Klip match words" placeholder="e.g. UH|University Hospitals"></details></td>
-      ${f('quadrant','Quadrant','quad','9%')}
-      ${f('numbers','Workbook / deck numbers','area')}
-      ${f('breaks','Where it breaks','area')}
-      ${f('ours','Thrive’s change','area')}
-      ${f('theirs','Partner’s change','area')}
-      <td data-l="Owners" style="width:9%"><input type="text" data-pr="${esc(r.id)}" data-k="bdOwner" value="${esc(r.bdOwner)}" placeholder="BD owner" aria-label="BD owner"><input type="text" data-pr="${esc(r.id)}" data-k="owner" value="${esc(r.owner)}" placeholder="Change owner" aria-label="Change owner" style="margin-top:4px"></td>
-      <td data-l="Dates" style="width:10%"><label class="tg-mini">Change due${dueLate?' <b class="tg-late">late</b>':''}<input type="date" data-pr="${esc(r.id)}" data-k="due" value="${esc(r.due)}"></label><label class="tg-mini">Next meeting${nextLate?' <b class="tg-late">past</b>':''}<input type="date" data-pr="${esc(r.id)}" data-k="next" value="${esc(r.next)}"></label></td>
-      ${f('status','Status','status','9%')}
+      ${f('quadrant','Group','quad','9%')}
+      ${f('numbers','Their numbers (notes)','area')}
+      ${f('breaks','Where people drop off','area')}
+      ${f('ours','What Thrive will change','area')}
+      ${f('theirs','What the partner will change','area')}
+      <td data-l="Owners" style="width:9%"><input type="text" data-pr="${esc(r.id)}" data-k="bdOwner" value="${esc(r.bdOwner)}" placeholder="BD contact (sets up the meeting)" aria-label="BD contact"><input type="text" data-pr="${esc(r.id)}" data-k="owner" value="${esc(r.owner)}" placeholder="Who owns the change" aria-label="Who owns the change" style="margin-top:4px"></td>
+      <td data-l="Dates" style="width:10%"><label class="tg-mini">Change due by${dueLate?' <b class="tg-late">late</b>':''}<input type="date" data-pr="${esc(r.id)}" data-k="due" value="${esc(r.due)}"></label><label class="tg-mini">Next meeting${nextLate?' <b class="tg-late">passed: update it</b>':''}<input type="date" data-pr="${esc(r.id)}" data-k="next" value="${esc(r.next)}"></label></td>
+      ${f('status','Where it stands','status','9%')}
       <td style="width:34px"><button type="button" class="tg-x" data-prdel="${esc(r.id)}" aria-label="Delete ${esc(r.name)}">✕</button></td>
     </tr>`;
   }).join('');
   el.innerHTML = `<div class="tg-scroll"><table class="tg-table tg-stack"><thead><tr>
-      <th>Partner</th><th>Quadrant</th><th>Workbook / deck numbers</th><th>Where it breaks</th><th>Thrive’s change</th><th>Partner’s change</th><th>Owners</th><th>Dates</th><th>Status</th><th></th></tr></thead>
+      <th>Partner</th><th>Group</th><th>Their numbers (notes)</th><th>Where people drop off</th><th>What Thrive will change</th><th>What the partner will change</th><th>Who</th><th>Dates</th><th>Where it stands</th><th></th></tr></thead>
       <tbody>${body || '<tr><td colspan="10" class="tg-empty">No partner reviews yet.</td></tr>'}</tbody></table></div>
-    <div class="tg-row-actions"><button type="button" data-pradd="1">Add partner</button></div>
+    <div class="tg-row-actions"><button type="button" data-pradd="1">+ Add a partner</button></div>
     <div class="tg-foot">Aggregate counts only. Discussing an individual client needs consent under 42 CFR Part 2 and the right agreement with that partner. Klip numbers come from the referral-source snapshot${opts.klipDate?' through '+esc(opts.klipDate):''}; “match” sets which Klip sources count toward the partner. BD and Client Engagement edit this same list.</div>`;
   if(!el.dataset.prWired){
     el.dataset.prWired = '1';
@@ -676,6 +623,27 @@ button:focus-visible,.tg-table input:focus-visible,.tg-table select:focus-visibl
 .gp-lead{margin-top:8px;border-top:1px solid var(--rule,#e6dfd2);padding-top:6px}
 .gp-lead summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink-soft,#3e4a78);padding:4px 0}
 .gp-lead .tg-row{padding-left:0;padding-right:0}
+.td-head{font-size:12.5px;color:var(--ink-soft,#3e4a78);padding:10px 16px;border-bottom:1px solid var(--rule,#e6dfd2)}
+.td-head b{color:var(--ink,#1a2861)}
+.td-item{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--rule,#e6dfd2);border-left:4px solid transparent}
+.td-item.td-now{border-left-color:var(--bad,#a52d6d);background:#fdf7fa}
+.td-item.td-soon{border-left-color:var(--thrive-yellow,#f0c814)}
+.td-item.td-later{border-left-color:var(--rule-strong,#cdc4b2)}
+.td-tag{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#8089a8)}
+.td-now .td-tag{color:var(--bad,#a52d6d)} .td-soon .td-tag{color:#8a6a00}
+.td-text{font-size:14px;font-weight:600;color:var(--ink,#1a2861);line-height:1.35}
+.td-why{font-size:12.5px;color:var(--ink-soft,#3e4a78);margin-top:2px;line-height:1.4}
+.td-go{background:var(--thrive-blue,#3c50a0);color:#fff;border:0;border-radius:6px;padding:8px 12px;font:600 12px 'IBM Plex Sans',system-ui,sans-serif;cursor:pointer;white-space:nowrap;min-height:36px}
+.td-go:hover{background:var(--thrive-blue-deep,#283c8c)}
+.td-more{margin:10px 16px;background:transparent;border:1px solid var(--rule-strong,#cdc4b2);border-radius:6px;padding:6px 12px;font:600 12px 'IBM Plex Sans',sans-serif;color:var(--ink-soft,#3e4a78);cursor:pointer}
+.td-clear{padding:22px 16px;font-size:14px;color:var(--good,#2d8c30);font-weight:600}
+.gd-box{background:#eef0f8;border-radius:8px;padding:12px 16px 10px;margin-bottom:16px;border-left:4px solid var(--thrive-blue,#3c50a0)}
+.gd-hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--ink,#1a2861)}
+.gd-box ol{margin:8px 0 0 20px;padding:0;font-size:13px;color:var(--ink-soft,#3e4a78);line-height:1.55}
+.gd-box li{padding:2px 0}
+.gd-close,.gd-open{background:transparent;border:1px solid var(--rule-strong,#cdc4b2);border-radius:6px;padding:4px 10px;font:600 11.5px 'IBM Plex Sans',sans-serif;color:var(--ink-soft,#3e4a78);cursor:pointer}
+.gd-open{margin-bottom:12px}
+@media (max-width:700px){ .td-item{grid-template-columns:minmax(0,1fr)} .td-go{justify-self:start} }
 @media (max-width:900px){
   .tg-row{grid-template-columns:repeat(3,minmax(0,1fr))}
   .tg-name{grid-column:1/-1} .tg-st{grid-column:1/2} .tg-actions{grid-column:2/-1}
@@ -684,6 +652,129 @@ button:focus-visible,.tg-table input:focus-visible,.tg-table select:focus-visibl
 }`;
   document.head.appendChild(s);
 }
+
+// ---------------------------------------------------------------------------
+// TO-DO LIST (12/14/26). Turns the plan and partner reviews into plain
+// "do this next" items, most urgent first. Each page adds its own items
+// (lead follow-ups, department check-ins...) and renders them with
+// renderTodos. Items: { pri:'now'|'soon'|'later', text, why, go, goLabel }
+//   now   = overdue or blocking   soon = due this week   later = worth doing
+// ---------------------------------------------------------------------------
+const addDays = (iso, n) => { const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+G.addDays = addDays;
+G.prettyDate = iso => { if(!iso) return ''; const d=new Date(String(iso).slice(0,10)+'T00:00:00'); return d.toLocaleDateString('en-US',{weekday:'short', month:'short', day:'numeric'}); };
+G.daysFromToday = iso => { if(!iso) return null; return Math.round((new Date(String(iso).slice(0,10)+'T00:00:00') - new Date(todayIso()+'T00:00:00'))/864e5); };
+G.whenText = iso => { const n=G.daysFromToday(iso); if(n==null) return ''; if(n===0) return 'today'; if(n===1) return 'tomorrow'; if(n===-1) return 'yesterday'; return n<0 ? (-n)+' days ago' : 'in '+n+' days ('+G.prettyDate(iso)+')'; };
+
+// opts: { mine:['s1','s3'], goPlan:'plan tab key', goPartners:'partner tab key', partners: store }
+G.planTodos = function(goals, opts){
+  opts = opts || {};
+  const out = [], D = goals && goals.data;
+  const today = todayIso(), curMonth = today.slice(0,7);
+  const planMonth = G.currentMonth();
+  const goPlan = opts.goPlan || 'plan', goPartners = opts.goPartners || 'partners';
+  if(D && D.strategies){
+    const mine = D.strategies.filter(s => (opts.mine||[]).includes(s.id));
+    const ready = G.readiness(D);
+    // Before the year starts: the CEO's "Before January" list
+    if(today < G.MONTHS[0]+'-01'){
+      const daysLeft = G.daysFromToday(G.MONTHS[0]+'-01');
+      // Only the "Before January" items this page's user owns (opts.readiness = ids).
+      ready.filter(r=>!r.done && (opts.readiness||[]).includes(r.id)).forEach(r => out.push({ pri: daysLeft<=10?'now':'soon', text:r.text+(r.detail?' ('+r.detail+')':''),
+        why:'The CEO asked for this before January 1 ('+daysLeft+' days left).', go:goPlan, goLabel:'Open the 2027 plan' }));
+    }
+    mine.forEach(s => {
+      const label = 'Strategy '+s.n+' ('+s.name+')';
+      if(!String(s.owner||'').trim()) out.push({ pri:'now', text:'Type the owner’s name for '+label,
+        why:'Every strategy needs one named person who reports on it each month.', go:goPlan, goLabel:'Add the owner' });
+      // targets for the plan month and the next two
+      const months = G.MONTHS.filter(m => m>=planMonth).slice(0,3);
+      const missing = s.measures.filter(m => months.some(mk => num((m.targets||{})[mk])==null));
+      if(missing.length) out.push({ pri: planMonth===G.MONTHS[0] && today<G.MONTHS[0]+'-01' ? 'now' : 'soon',
+        text:'Set monthly targets for '+label+': '+missing.map(m=>'“'+m.name+'”').join(', '),
+        why:'Without a target nobody can tell if the month went well. Enter one month, then click “→ rest of year” to copy it forward.', go:goPlan, goLabel:'Set targets' });
+      // last month's numbers (first 10 days of the next month)
+      const prevIdx = G.MONTHS.indexOf(curMonth)-1;
+      if(prevIdx>=0){
+        const pm = G.MONTHS[prevIdx];
+        const notIn = s.measures.filter(m => !m.auto && num((m.actuals||{})[pm])==null);
+        if(notIn.length) out.push({ pri: Number(today.slice(8,10))<=10 ? 'now':'soon', text:'Enter '+G.monthLabel(pm)+' numbers for '+label,
+          why:'Leadership reviews last month’s numbers early each month. Missing: '+notIn.map(m=>m.name).join(', ')+'.', go:goPlan, goLabel:'Enter numbers' });
+        if(!G.strategyStatus(s, pm)) out.push({ pri:'now', text:'Mark how '+label+' went in '+G.monthLabel(pm),
+          why:'Pick On track, At risk or Behind so leadership sees it at a glance.', go:goPlan, goLabel:'Mark status' });
+      }
+      // this month: status in the last 10 days of the month
+      if(G.MONTHS.includes(curMonth) && Number(today.slice(8,10))>=21 && !G.strategyStatus(s, curMonth))
+        out.push({ pri:'soon', text:'Mark how '+label+' is going this month', why:'Month end is close. On track, At risk or Behind.', go:goPlan, goLabel:'Mark status' });
+      // behind with no plan
+      G.MONTHS.filter(m=>m<=curMonth).slice(-2).forEach(mk => { const st=(s.status||{})[mk]||{};
+        if((st.status==='Behind'||st.status==='At risk') && !String(st.note||'').trim())
+          out.push({ pri:'now', text:'Write a short catch-up plan for '+label+' ('+st.status+' in '+G.monthLabel(mk)+')',
+            why:'Strategies that are behind need a plan before the next leadership review. Two or three sentences is enough.', go:goPlan, goLabel:'Write the plan' }); });
+    });
+  }
+  // Partner meetings
+  const rows = (opts.partners && opts.partners.data && opts.partners.data.rows) || [];
+  const noDate = rows.filter(r => r.status!=='Closed' && !r.next);
+  if(noDate.length) out.push({ pri:'later', text: noDate.length===1 ? 'Schedule a meeting with '+(noDate[0].name||'a partner') : noDate.length+' partners don’t have a next meeting yet',
+    why: noDate.slice(0,4).map(r=>r.name).join(', ')+(noDate.length>4?' and '+(noDate.length-4)+' more':'')+'. BD sets up the meeting; Client Engagement brings the numbers. Type the date in “Next meeting.”', go:goPartners, goLabel:'Add dates' });
+  rows.filter(r => r.status!=='Closed').forEach(r => {
+    const n = r.name || 'a partner';
+    if(r.next){
+      const d = G.daysFromToday(r.next);
+      if(d<0) out.push({ pri:'now', text:'Write down how the '+n+' meeting went and set the next date',
+        why:'The meeting date ('+G.prettyDate(r.next)+') has passed. Record what each side agreed to change, who owns it and by when.', go:goPartners, goLabel:'Update '+n });
+      else if(d<=7) out.push({ pri: d<=1?'now':'soon', text:'Get ready for the '+n+' meeting '+G.whenText(r.next),
+        why:'Bring their numbers (referred, reached, intake, first visit) and one change to ask for.', go:goPartners, goLabel:'See '+n });
+    }
+    if(r.due && G.daysFromToday(r.due)<0 && !['Moved','Closed'].includes(r.status))
+      out.push({ pri:'soon', text:'Check on the change agreed with '+n, why:'It was due '+G.prettyDate(r.due)+'. Did it happen? Update the status.', go:goPartners, goLabel:'Update '+n });
+  });
+  return out;
+};
+
+// Render a to-do list. onGo(key) is called with the item's "go" value.
+G.renderTodos = function(el, items, opts){
+  opts = opts || {};
+  if(!el) return;
+  const rank = { now:0, soon:1, later:2 };
+  items = items.slice().sort((a,b)=>rank[a.pri]-rank[b.pri]);
+  const max = opts.max || 12, shown = el.dataset.all ? items : items.slice(0, max);
+  const counts = { now:items.filter(i=>i.pri==='now').length, soon:items.filter(i=>i.pri==='soon').length };
+  const head = items.length
+    ? `<div class="td-head"><b>${counts.now}</b> to do now · <b>${counts.soon}</b> this week · ${items.length-counts.now-counts.soon} when you can</div>`
+    : '';
+  el.innerHTML = items.length ? head + shown.map((it,i) => `<div class="td-item td-${it.pri}">
+      <span class="td-tag">${{now:'Do now',soon:'This week',later:'When you can'}[it.pri]}</span>
+      <div class="td-body"><div class="td-text">${esc(it.text)}</div>${it.why?`<div class="td-why">${esc(it.why)}</div>`:''}</div>
+      ${it.go?`<button type="button" class="td-go" data-go="${esc(it.go)}"${it.goArg!=null?` data-arg="${esc(it.goArg)}"`:''}>${esc(it.goLabel||'Go')} →</button>`:''}
+    </div>`).join('') + (items.length>max ? `<button type="button" class="td-more" data-more="1">${el.dataset.all?'Show fewer':'Show all '+items.length}</button>` : '')
+    : `<div class="td-clear">${esc(opts.clearText || 'Nothing needs you right now. Nice work.')}</div>`;
+  if(!el.dataset.tdWired){
+    el.dataset.tdWired='1';
+    el.addEventListener('click', e => {
+      const b=e.target.closest('button'); if(!b) return;
+      if(b.dataset.more){ if(el.dataset.all) delete el.dataset.all; else el.dataset.all='1'; G.renderTodos(el, items, opts); return; }
+      if(b.dataset.go && opts.onGo) opts.onGo(b.dataset.go, b.dataset.arg);
+    });
+  }
+  el._tdItems = items;
+};
+
+// A short "how this page works" box. Remembers if it was closed (per browser).
+G.renderGuide = function(el, key, title, steps){
+  if(!el) return;
+  let closed=false; try{ closed = localStorage.getItem('guide-'+key)==='closed'; }catch(e){}
+  el.innerHTML = closed
+    ? `<button type="button" class="gd-open">How this page works</button>`
+    : `<div class="gd-box"><div class="gd-hd"><b>${esc(title)}</b><button type="button" class="gd-close" aria-label="Hide this guide">Got it, hide this</button></div>
+       <ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol></div>`;
+  el.onclick = e => {
+    const b=e.target.closest('button'); if(!b) return;
+    try{ localStorage.setItem('guide-'+key, b.classList.contains('gd-close')?'closed':'open'); }catch(_){}
+    G.renderGuide(el, key, title, steps);
+  };
+};
 
 window.ThriveGoals = G;
 })();
